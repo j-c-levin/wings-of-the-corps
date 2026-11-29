@@ -1,7 +1,7 @@
-import { DRAGON_CREEP, EXPECT_CREEP, EXPECT_CREEP_FROM, MAX_DRAGONS } from './balance'
-import { OPENING_ID, instantiate, pickNext, present } from './events'
+import { DRAGON_CREEP, EXPECT_CREEP, EXPECT_CREEP_FROM, EXPECT_RAMP, FIRST_ORDER_MAX, MAX_DRAGONS } from './balance'
+import { OPENING_ID, firstOrderDue, instantiate, pickNext, present } from './events'
+import { offerOrder, resolveReturns } from './orders'
 import { openList } from './list'
-import { resolveReturns } from './orders'
 import { baseState, checkEnding, eligibleCandidates, raiseExpectation, scheduleNextList, sitOutList } from './state'
 import type { GameState } from './types'
 
@@ -11,9 +11,15 @@ export function newMission(seed: number): GameState {
   return s
 }
 
+export function wingWeight(s: GameState): number {
+  const ramps = s.dragons
+    .map((d) => Math.min(1, Math.max(0, s.turn - (d.since ?? -Infinity)) / EXPECT_RAMP))
+    .sort((a, b) => b - a)
+  return 1 + ramps.slice(1, MAX_DRAGONS).reduce((n, w) => n + w, 0)
+}
+
 export function creep(s: GameState): number {
-  const dragons = Math.min(MAX_DRAGONS, Math.max(1, s.dragons.length))
-  return EXPECT_CREEP * (1 + DRAGON_CREEP * (dragons - 1))
+  return EXPECT_CREEP * (1 + DRAGON_CREEP * (wingWeight(s) - 1))
 }
 
 export function continueTurn(s: GameState): void {
@@ -27,6 +33,7 @@ export function continueTurn(s: GameState): void {
   checkEnding(s)
   if (s.ending) return
 
+  if (firstOrderDue(s) && s.turn < s.nextList.onTurn && offerOrder(s, FIRST_ORDER_MAX)) return
   const due = s.queue.findIndex((q) => q.onTurn <= s.turn)
   if (due >= 0) {
     const [q] = s.queue.splice(due, 1)

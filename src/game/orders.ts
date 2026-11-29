@@ -13,6 +13,7 @@ import {
   ODDS_FLOOR,
   OFFER_WEIGHT,
   PAY_SHARE,
+  REFUSALS_PER_STEP,
   OFFICER_LOSS,
   ORDER_COIN,
   ORDER_RENOWN,
@@ -30,7 +31,7 @@ import {
 import { BREED_NAMES } from './content/cast'
 import { ALL_ORDERS } from './content/orders'
 import { applyEffects, fill, previewEffects } from './effects'
-import { LAST_ERRAND } from './flags'
+import { LAST_ERRAND, REFUSALS } from './flags'
 import { chance, int, next, pick } from './rng'
 import { dragon, figure, freeDragons, freeHands, officer, remember, reopenLists } from './state'
 import type {
@@ -93,7 +94,7 @@ function failRenown(s: GameState, t: OrderTemplate, askerId: string | null): num
 
 export const titled = (title: string): string => title.replace(/^(The|A|An) /, (w) => w.toLowerCase())
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`)
-const objective = (f: Figure) => (f.gender === 'f' ? 'her' : 'him')
+const possessive = (f: Figure) => (f.gender === 'f' ? 'her' : 'his')
 
 const seenKey = (id: string) => `order:${id}`
 
@@ -128,13 +129,20 @@ function weighted<T>(s: GameState, xs: T[], weight: (x: T) => number): T {
   return xs[Math.max(0, ws.findIndex((w) => (r -= w) < 0))]
 }
 
-export function offerOrder(s: GameState): boolean {
+export function lastOrderTurn(s: GameState): number | null {
+  const turns = Object.entries(s.seen)
+    .filter(([k]) => k.startsWith('order:'))
+    .map(([, n]) => n)
+  return turns.length ? Math.max(...turns) : null
+}
+
+export function offerOrder(s: GameState, maxDifficulty = 4): boolean {
   const flying = new Set(s.active.map((a) => a.templateId))
   const askers = patronsWhoMayAsk(s)
   const eligible = Object.values(ORDERS).filter((t) => {
     const seen = s.seen[seenKey(t.id)]
     if (flying.has(t.id) || (seen !== undefined && s.turn - seen < EVENT_GAP)) return false
-    return (t.asker === 'admiralty' || askers.length > 0) && (t.when?.(s) ?? true) && flyable(s, t)
+    return t.difficulty <= maxDifficulty && (t.asker === 'admiralty' || askers.length > 0) && (t.when?.(s) ?? true) && flyable(s, t)
   })
   const pool = leastRecent(eligible, (t) => s.seen[seenKey(t.id)])
   if (pool.length === 0) return false
@@ -162,7 +170,8 @@ function declineEffects(s: GameState, t: OrderTemplate, askerId: string | null):
   const paid = Math.min(cost, s.renown)
   const effects: Effect[] = paid > 0 ? [{ t: 'renown', by: -paid }] : []
   const friend = admiraltyFriend(s)
-  if (paid < cost && friend) effects.push({ t: 'tier', figure: friend.id, by: -1 })
+  const tried = ((s.flags[REFUSALS] ?? 0) + 1) % REFUSALS_PER_STEP === 0
+  if (friend && (paid < cost || tried)) effects.push({ t: 'tier', figure: friend.id, by: -1 })
   return effects
 }
 
@@ -335,9 +344,9 @@ export function declineOrder(s: GameState): void {
   const slots = askerSlots(askerId)
   const before = new Map(s.figures.map((f) => [f.id, f.tier]))
   const changes = applyEffects(s, declineEffects(s, t, askerId), slots)
-  const title = titled(fill(t.title, slots, s))
+  if (!askerId) s.flags[REFUSALS] = (s.flags[REFUSALS] ?? 0) + 1
   for (const f of s.figures.filter((x) => x.tier < before.get(x.id)!)) {
-    remember(s, f.id, askerId ? `you would not fly ${title} for ${objective(f)}` : `you begged off ${title}`)
+    remember(s, f.id, askerId ? `you would not fly ${possessive(f)} errand` : 'you turned down the Admiralty’s orders')
   }
   s.result = {
     title: fill(t.title, slots, s),
@@ -348,14 +357,14 @@ export function declineOrder(s: GameState): void {
   s.phase = 'result'
 }
 
-function killOfficer(s: GameState, o: Officer, changes: Change[], lines: string[], title: string): void {
+function killOfficer(s: GameState, o: Officer, changes: Change[], lines: string[]): void {
   o.status = 'dead'
   o.heldForDragonId = null
   changes.push({ label: o.name, detail: 'killed', tone: 'bad' })
   lines.push(`${o.name} did not come home.`)
   if (o.kinOf) {
     changes.push(...applyEffects(s, [{ t: 'tier', figure: o.kinOf, by: -KIN_GRIEF }], {}))
-    remember(s, o.kinOf, `you lost ${o.name} on ${titled(title)}`)
+    remember(s, o.kinOf, `you lost ${o.name} under your command`)
   }
   for (const d of s.dragons.filter((x) => x.captainId === o.id)) {
     const heir = s.officers.find((x) => x.status === 'serving' && x.heldForDragonId === d.id)
@@ -412,13 +421,13 @@ function resolveOne(s: GameState, a: ActiveOrder): void {
     changes.push(...applyEffects(s, [{ t: 'renown', by: -(a.failRenown ?? failRenown(s, t, a.askerId)) }], slots))
     if (patron) {
       changes.push(...applyEffects(s, [{ t: 'tier', figure: patron.id, by: -1 }], slots))
-      remember(s, patron.id, `you let ${objective(patron)} down over ${titled(fill(t.title, slots, s))}`)
+      remember(s, patron.id, `you failed ${possessive(patron)} errand`)
     }
     if (t.stakes !== 'wounds') {
       const aboard = [...sent.map((id) => dragon(s, id).captainId), ...(rider ? [rider] : [])]
       for (const id of aboard) {
         const o = officer(s, id)
-        if (o.status === 'serving' && chance(s, 1 / OFFICER_LOSS)) killOfficer(s, o, changes, lines, fill(t.title, slots, s))
+        if (o.status === 'serving' && chance(s, 1 / OFFICER_LOSS)) killOfficer(s, o, changes, lines)
       }
     }
     const left = sent.filter((x) => s.dragons.some((d) => d.id === x))

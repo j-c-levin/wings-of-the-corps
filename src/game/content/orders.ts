@@ -165,7 +165,7 @@ export const ALL_ORDERS: OrderTemplate[] = [
     id: 'wreck',
     title: 'The Wreck on the Goodwins',
     body:
-      'An Indiaman is breaking up on the Goodwin Sands in a full gale, with forty people in her rigging and no boat able to live. A dragon might lift them off a few at a time, if it can hold the air at all.',
+      'An Indiaman is breaking up on the Goodwin Sands in a full gale, with forty people in her rigging and no boat able to live. A dragon might lift them off a few at a time, if it can hold the air at all, and an officer working the harness over that sea may not come back.',
     asker: 'admiralty',
     difficulty: 3,
     stakes: 'officer',
@@ -410,7 +410,7 @@ export const ALL_ORDERS: OrderTemplate[] = [
     id: 'strongbox',
     title: 'The Hamburg Box',
     body:
-      '{asker} has a strongbox lying at a counting-house in Hamburg, and the French are three days from the city. A dragon is asked to fetch it out. The patrols on that coast are thick, and it is a long way to come home hurt.',
+      '{asker} has a strongbox lying at a counting-house in Hamburg, and the French are three days from the city. A dragon is asked to fetch it out. The patrols on that coast are thick and shoot at officers first, and it is a long way to come home hurt.',
     asker: 'patron',
     difficulty: 3,
     stakes: 'officer',

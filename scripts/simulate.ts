@@ -27,7 +27,7 @@ import {
 } from '../src/game/index'
 import type { Breed, Change, Ending, GameState, OptionView, Tier } from '../src/game/index'
 
-export const BOTS = ['steady', 'reckless', 'timid', 'random', 'courtier', 'sitter'] as const
+export const BOTS = ['steady', 'reckless', 'timid', 'cautious', 'random', 'courtier', 'sitter'] as const
 type BotName = (typeof BOTS)[number]
 
 interface Run {
@@ -52,6 +52,9 @@ interface Run {
   delivered: number
   offers: Record<string, number>
   taken: Record<string, number>
+  firstFlown: number | null
+  orderTurns: number
+  eventTurns: number
 }
 
 const TURN_CAP = 200
@@ -102,7 +105,7 @@ function changeValue(s: GameState, b: Bot, c: Change): number {
     if (c.detail === 'joins the wing') return 1
     return 0
   }
-  if (s.dragons.some((d) => d.name === c.label) && c.detail.startsWith('mending')) return -0.8 * n
+  if (s.dragons.some((d) => d.name === c.label) && /^(mending|away) for/.test(c.detail)) return -0.8 * n
   return 0
 }
 
@@ -170,12 +173,13 @@ const listWithin = (s: GameState, turns: number) => {
 }
 
 const DRAGON_VALUE = 8, OFFICER_VALUE = 2, IDLE_TURN = 1, SPARED_TURN = 0.3
+const STEADY_FLOOR = 0.35
 
 function steadyTakes(s: GameState, b: Bot, ids: string[], rider: string | null, p: number): boolean {
   const v = orderView(s)!
   const e = exposure(v.failCost)
   const wing = s.dragons.length
-  if (p < 0.5 || (wing === 1 && canLoseDragon(s, ids, e))) return false
+  if (p < STEADY_FLOOR || (wing === 1 && canLoseDragon(s, ids, e))) return false
   const others = v.freeDragons.length - ids.length
   const word = standingRead(s).word
   const pressed = word === 'in danger' || word === 'patience nearly spent'
@@ -224,6 +228,8 @@ function decideOrder(s: GameState, b: Bot, run: Run): void {
         ? true
         : b.name === 'timid'
           ? p >= 0.85
+          : b.name === 'cautious'
+            ? odds.word === 'slight' && woundsOnly
           : b.name === 'random'
             ? b.rand() < 0.5
             : b.name === 'courtier'
@@ -232,6 +238,7 @@ function decideOrder(s: GameState, b: Bot, run: Run): void {
                 : p >= 0.85 && woundsOnly
               : steadyTakes(s, b, ids, rider, p)
   if (take) {
+    run.firstFlown ??= s.turn
     run.accepted++
     run.taken[odds.word]++
     if (p < 0.65) run.longShots++
@@ -346,6 +353,9 @@ export function runBot(name: BotName, seed: number, trace?: (line: string, s: Ga
     delivered: 0,
     offers: { slight: 0, fair: 0, grave: 0, desperate: 0 },
     taken: { slight: 0, fair: 0, grave: 0, desperate: 0 },
+    firstFlown: null,
+    orderTurns: 0,
+    eventTurns: 0,
   }
   while (s.phase !== 'ended' && s.turn <= TURN_CAP) {
     if (s.phase === 'result') {
@@ -374,8 +384,10 @@ export function runBot(name: BotName, seed: number, trace?: (line: string, s: Ga
         listAdvance(s)
       }
     } else if (s.current?.kind === 'event') {
+      run.eventTurns++
       chooseEvent(s, b, run)
     } else if (s.current?.kind === 'order') {
+      run.orderTurns++
       decideOrder(s, b, run)
     } else if (s.current?.kind === 'putForward') {
       const number = s.nextList.number
@@ -419,6 +431,7 @@ function summarise(name: BotName, runs: Run[]): string[] {
     `          dragons at end ${dragons.join(' ')}  won by turn 20 ${pct(runs.filter((r) => r.ending === 'promoted' && r.turns <= 20).length, n)}  relieved before 20 ${pct(runs.filter((r) => r.ending === 'relieved' && r.turns < 20).length, n)}, 25 ${pct(runs.filter((r) => r.ending === 'relieved' && r.turns < 25).length, n)}`,
     `          orders accepted ${avg(runs.map((r) => r.accepted))} (under 65% ${avg(runs.map((r) => r.longShots))}) declined ${avg(runs.map((r) => r.declined))} caught short ${avg(runs.map((r) => r.caughtShort))}  figures at +2+ ${avg(runs.map((r) => r.high))} at -2- ${avg(runs.map((r) => r.low))}  officers lost ${avg(runs.map((r) => r.lost))}  bites ${avg(runs.map((r) => r.bites))}`,
     `          offers ${WORDS.map((w) => `${w} ${avg(runs.map((r) => r.offers[w]))}`).join(' ')}  taken ${WORDS.map((w) => `${w} ${avg(runs.map((r) => r.taken[w]))}`).join(' ')}`,
+    `          winners with 2+ dragons ${pct(won.filter((r) => r.dragons >= 2).length, won.length)}  first order flown by turn 4 ${pct(runs.filter((r) => r.firstFlown !== null && r.firstFlown <= 4).length, n)}  order share of turns ${avg([runs.reduce((x, r) => x + r.orderTurns, 0) / Math.max(1, runs.reduce((x, r) => x + r.orderTurns + r.eventTurns, 0))].map((x) => x * 100))}%`,
     `          killed ${avg(runs.map((r) => r.killed))} dragons lost ${avg(runs.map((r) => r.dragonsLost))} (either in ${pct(runs.filter((r) => r.killed + r.dragonsLost > 0).length, n)})  delivered ${avg(runs.map((r) => r.delivered))} for ${avg(runs.map((r) => r.orderRenown))} renown (winners ${avg(won.map((r) => r.delivered))} for ${avg(won.map((r) => r.orderRenown))})  coin at end median ${median(runs.map((r) => r.coin))}  20-30 prices affordable ${pct(runs.reduce((x, r) => x + r.affordable, 0), runs.reduce((x, r) => x + r.priced, 0))}`,
   ]
 }

@@ -291,6 +291,7 @@ describe('pickNext and free dragons', () => {
     for (let seed = 1; seed <= 600; seed++) {
       const s = baseState(seed)
       s.turn = 20
+      s.seen['order:earlier'] = 19
       s.dragons = dragons.map((d) => ({ ...d }))
       pickNext(s)
       if (test(s)) hits++

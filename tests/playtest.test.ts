@@ -163,7 +163,7 @@ describe('A2: pay rises with danger, and failure bites', () => {
     s.renown = 20
     offer(s, 'p-grave')
     expect(orderView(s)!.failCost.slice(1, 4)).toEqual([
-      { label: 'The dragon', detail: 'grounded 5 to 8 turns if it fails', tone: 'bad' },
+      { label: 'The dragon', detail: 'grounded 6 to 9 turns if it fails', tone: 'bad' },
       { label: 'Each officer aboard', detail: 'may be lost (1 in 2) if it fails', tone: 'bad' },
       { label: 'If a captain falls', detail: 'the dragon is lost with them if it fails', tone: 'bad' },
     ])

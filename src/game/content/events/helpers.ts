@@ -43,6 +43,7 @@ export const queue = (event: string, inTurns: number): Effect => ({ t: 'queue', 
 export const flag = (key: string, value: number): Effect => ({ t: 'flag', key, value })
 export const edge = (by: number): Effect => ({ t: 'listEdge', by })
 export const mend = (dragon: string, turns: number): Effect => ({ t: 'mend', dragon, turns })
+export const absent = (dragon: string, turns: number): Effect => ({ t: 'away', dragon, turns })
 export const hold = (officer: string, dragon: string): Effect => ({ t: 'hold', officer, dragon })
 export const release = (officer: string): Effect => ({ t: 'release', officer })
 export const leave = (officer: string): Effect => ({ t: 'leave', officer })

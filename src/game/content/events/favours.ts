@@ -19,7 +19,6 @@ import {
   sound,
   staged,
   slight,
-  tier,
   tierOf,
   unpromised,
   warm,
@@ -73,7 +72,7 @@ const promisingBoy: EventTemplate = {
     {
       id: 'decline',
       label: 'Decline the honour',
-      effects: [tier('harcourt', -1)],
+      effects: [slight('harcourt', -1, 'you declined to take his boy')],
       result:
         'You write that the Corps takes its ensigns at seven and cannot begin on a boy of fifteen. This is true, and {harcourt} knows that exceptions are made every week for other men’s nephews.',
     },
@@ -110,7 +109,7 @@ const privatePacket: EventTemplate = {
     {
       id: 'regulation',
       label: 'Remind him of the regulation',
-      effects: [tier('wetherby', -1)],
+      effects: [slight('wetherby', -1, 'you read him the regulations')],
       result:
         'You quote {wetherby} his own circular on private correspondence. He agrees with every word of it, coldly, and the packet goes by the mail. He does not ask a favour of the same person twice.',
     },
@@ -178,7 +177,7 @@ const lordshipsShare: EventTemplate = {
     {
       id: 'keep',
       label: 'Keep the money',
-      effects: [tier('barham', -1)],
+      effects: [slight('barham', -1, 'you kept his share of the money')],
       result:
         'You thank him for his good wishes and send nothing. {barham} is not so vulgar as to mention it again. He mentions you a good deal less, too.',
     },
@@ -224,7 +223,7 @@ const wordAboutKin: EventTemplate = {
     {
       id: 'merit',
       label: 'Say that merit will decide',
-      effects: [tier('patron', -1), renown(1)],
+      effects: [slight('patron', -1, 'you would promise nothing for {kin}'), renown(1)],
       result:
         'You reply that the covert sends up its best officer and no other. It is much admired in the mess. {patron} admires it less.',
     },
@@ -238,7 +237,7 @@ const insurance: EventTemplate = {
   title: 'A Matter of Insurance',
   body:
     '{harcourt}’s brig Prudence is overdue from Jamaica, and the underwriters will not pay without evidence that she is lost. He asks you to certify that a dragon of yours saw her founder off the Lizard, where no dragon of yours has been this month. The policy, as it happens, is held at {wexford}’s bank.',
-  when: (s) => s.dragons.length > 0 && tierOf(s, 'harcourt') >= 0,
+  when: (s) => s.dragons.length > 0 && tierOf(s, 'harcourt') >= 0 && tierOf(s, 'wexford') < 3,
   cast: () => people('harcourt', 'wexford'),
   options: [
     {
@@ -280,6 +279,7 @@ const volunteers: EventTemplate = {
     {
       id: 'send',
       label: 'Send {officer}',
+      needs: { renown: 2 },
       effects: [record('officer', 2, 'Lent to the squadron for the cutting-out at Dieppe'), renown(-2)],
       result:
         '{officer} comes back with a cut over one eye and the written thanks of a post-captain. The covert flew short-handed meanwhile and missed a patrol, which is the part the Admiralty wrote down against you.',
@@ -287,7 +287,7 @@ const volunteers: EventTemplate = {
     {
       id: 'spare',
       label: 'Say you can spare nobody',
-      effects: [tier('cray', -1)],
+      effects: [slight('cray', -1, 'you could spare him nobody')],
       result: 
         '{cray} notes that the Corps is, as usual, too busy to fight, and adds your name to a list he keeps. {officer} takes the notice down from the mess door and folds it away.',
     },
@@ -314,7 +314,7 @@ const pineapple: EventTemplate = {
     {
       id: 'fetch',
       label: 'Fetch one by dragon, openly',
-      needs: { freeDragon: true },
+      needs: { renown: 2, freeDragon: true },
       effects: fx(warm('ashcombe'), renown(-2)),
       result:
         'A Corps dragon crosses two counties with a pineapple in a hatbox, bought and paid for at the hothouse door. {ashcombe} is saved. The clubs have named your covert the Fruit Post, and the Admiralty has heard the name.',
@@ -322,14 +322,14 @@ const pineapple: EventTemplate = {
     {
       id: 'beg',
       label: 'Beg one of {harcourt} in your own name',
-      effects: fx(warm('ashcombe'), tier('harcourt', -1)),
+      effects: fx(warm('ashcombe'), slight('harcourt', -1, 'you begged a pineapple of him for someone else')),
       result:
         'You ask {harcourt} for a pineapple as a kindness to yourself, and he sends his best by a groom. It is the centre of {ashcombe}’s table, and the duke admires it. {harcourt} learns afterwards whose table that was, and that his name was nowhere near it. He had supposed the two of you were friends.',
     },
     {
       id: 'compliments',
       label: 'Let {harcourt} send it himself',
-      effects: fx(warm('harcourt'), tier('ashcombe', -1)),
+      effects: fx(warm('harcourt'), slight('ashcombe', -1, 'you let another send her pineapple')),
       result:
         'He sends six, in a basket, with his card on top. {ashcombe} must now either return them or acknowledge him, and has not been so angry since the Stubbs. {harcourt} calls it the handsomest turn anybody has done him this year.',
     },
@@ -351,6 +351,7 @@ const loanToTheNorth: EventTemplate = {
     {
       id: 'lend',
       label: 'Lend {officer} freely',
+      needs: { renown: 1 },
       effects: fx(warm('pike'), record('officer', 1, 'Served with the Northern Wing'), renown(-1)),
       result:
         '{officer} comes back sunburnt, silent and extremely good at signals. {pike} sends one line of thanks. Your own covert flew a hand short meanwhile, and looked it.',
@@ -361,7 +362,7 @@ const loanToTheNorth: EventTemplate = {
       effects: [
         coin(10),
         record('officer', 1, 'Served with the Northern Wing'),
-        tier('pike', -1),
+        slight('pike', -1, 'you charged him a fee for a loan of hands'),
         loyalty('officer', -1),
       ],
       result:
@@ -370,7 +371,7 @@ const loanToTheNorth: EventTemplate = {
     {
       id: 'refuse',
       label: 'Say you cannot spare a hand',
-      effects: [tier('pike', -1)],
+      effects: [slight('pike', -1, 'you would not lend him a hand')],
       result:
         '{pike} borrows a signal-officer from Scotland and does not mention the matter again. He does not mention anything else to you either, and from that quarter silence is a judgment.',
     },
@@ -466,7 +467,7 @@ const auntsAnxiety: EventTemplate = {
     {
       id: 'chance',
       label: 'Say she must take her chance',
-      effects: [tier('ashcombe', -1), loyalty('harriet', 1)],
+      effects: [slight('ashcombe', -1, 'you told her that her niece must take her chance'), loyalty('harriet', 1)],
       result: 
         'You write that {harriet} is a King’s officer and goes where the service sends her. {harriet} hears of the letter and is seen to walk taller. {ashcombe} does not reply, which from her is a reply.',
     },
@@ -496,7 +497,7 @@ const despatchWording: EventTemplate = {
     {
       id: 'other',
       label: 'Name {other}',
-      effects: [record('other', 1, 'Mentioned in despatches'), tier('barham', -1)],
+      effects: [record('other', 1, 'Mentioned in despatches'), slight('barham', -1, 'you gave the despatch to another officer')],
       result:
         '{other} is in the Gazette, and deserves to be. {barham} reads the despatch through twice, looking for his nephew, and then writes to ask whether a page has been lost in the post.',
     },
@@ -523,7 +524,7 @@ const circular: EventTemplate = {
     {
       id: 'decline',
       label: 'Return it unsigned',
-      effects: [tier('cray', -1)],
+      effects: [slight('cray', -1, 'you returned his circular unsigned')],
       result:
         'You send it back blank, with a civil note on the usefulness of friends. {cray} files the note where he keeps his opinion of the Corps.',
     },
@@ -580,7 +581,7 @@ const annuity: EventTemplate = {
     {
       id: 'plate',
       label: 'Accept, plate and all',
-      effects: [coin(25), tier('cray', -1)],
+      effects: [coin(25), slight('cray', -1, 'you put a patron’s brass plate on a King’s harness')],
       result:
         'The first twenty-five guineas arrive with the plate, which is not small. {cray} sees it at a review and asks which of you belongs to the sugar trade, the dragon or yourself.',
     },
@@ -614,14 +615,14 @@ const barhamHissed: EventTemplate = {
     {
       id: 'beside',
       label: 'Walk in beside him',
-      effects: [earn('barham'), renown(-2), tier('cray', -1)],
+      effects: [earn('barham'), renown(-2), slight('cray', -1, 'you walked in beside Barham when the House hissed him')],
       result:
         'You go up the stairs at {barham}’s elbow through a silence that could be cut for harness-leather. {cray} bows to neither of you, and the newspapers have you down as his lordship’s aviator. {barham} says nothing at all until the carriage, and then says that he will remember it as long as he lives.',
     },
     {
       id: 'regret',
       label: 'Find that duty keeps you at the covert',
-      effects: [tier('barham', -1)],
+      effects: [slight('barham', -1, 'you found yourself busy when the House hissed him')],
       result:
         '{barham} walks in alone, and is seen to. He does not reproach you. He remarks only, to someone who is sure to repeat it, that he now knows the exact size of your friendship, and that it is a fair-weather size.',
     },
@@ -642,14 +643,14 @@ const verdun: EventTemplate = {
       id: 'fly',
       label: 'Send the dragon',
       needs: { freeDragon: true },
-      effects: [earn('ashcombe'), tier('wetherby', -1), renown(-2)],
+      effects: [earn('ashcombe'), slight('wetherby', -1, 'you sent a dragon to France without a word to him'), renown(-2)],
       result:
         'A dragon of yours is out two nights without orders and comes home with a thin boy asleep in the harness. {wetherby} cannot find the flight in any book, and has stopped looking in a marked manner; the Admiralty logs a patrol unflown. {ashcombe} does not write. She comes down to the covert herself, in the rain, and says that her house is yours.',
     },
     {
       id: 'refuse',
       label: 'Say that it cannot be done',
-      effects: [tier('ashcombe', -1)],
+      effects: [slight('ashcombe', -1, 'you would not send a dragon for her grandson')],
       result:
         'You write that the Corps cannot fly private errands into France, which is true. {ashcombe} replies in two lines that she quite understands. The boy is retaken on the road to the coast, and she understands that too.',
     },
@@ -669,14 +670,14 @@ const christening: EventTemplate = {
     {
       id: 'stand',
       label: 'Stand godfather',
-      effects: [earn('harcourt'), tier('ashcombe', -1), tier('cray', -1)],
+      effects: [earn('harcourt'), slight('ashcombe', -1, 'you stood godfather to a Harcourt'), slight('cray', -1, 'you stood godfather to a Harcourt')],
       result:
         'You hold the child, who is sick on the King’s coat, and {harcourt} weeps without concealment. {ashcombe} strikes you from her visiting-list the same afternoon, and {cray} asks whether the Corps now hires out for christenings. {harcourt} tells the whole City that he has one friend in the service who is not ashamed of him.',
     },
     {
       id: 'decline',
       label: 'Send a silver cup and your regrets',
-      effects: [tier('harcourt', -1)],
+      effects: [slight('harcourt', -1, 'you sent a silver cup in place of yourself')],
       result:
         'The cup is handsome and the note is civil. {harcourt} puts both on the sideboard where he can see them, and says to his wife that he had thought you a different sort of man. A lieutenant of the Navy stands at the font instead.',
     },
@@ -696,14 +697,14 @@ const witnessBox: EventTemplate = {
     {
       id: 'swear',
       label: 'Go into the witness-box',
-      effects: [earn('wexford'), tier('fane', -2), renown(-2)],
+      effects: [earn('wexford'), slight('fane', -2, 'you went into the witness-box against him'), renown(-2)],
       result:
         'You swear to the harness, the claret and the hunters, and judgment is given against {fane}. He looks at you across the court for some time, like a man committing a face to memory. The Corps does not care for an officer who informs upon another, and says so; {wexford} says only that she does not forget who stood up when it cost something.',
     },
     {
       id: 'decline',
       label: 'Decline to appear against him',
-      effects: [tier('wexford', -1)],
+      effects: [slight('wexford', -1, 'you would not speak against Fane for her')],
       result:
         'You write that you cannot. {wexford} loses nothing by it but time, and wins her case a term later on other evidence. She had asked you for one plain thing, she observes, and plain dealing is all that she has ever asked of anybody.',
     },

@@ -38,6 +38,7 @@ export interface Dragon {
   temper: string
   awayUntil: number | null
   mendingUntil: number | null
+  since?: number
 }
 
 export type Slots = Record<string, string>
@@ -54,6 +55,7 @@ export type Effect =
   | { t: 'hold'; officer: string; dragon: string }
   | { t: 'release'; officer: string }
   | { t: 'mend'; dragon: string; turns: number }
+  | { t: 'away'; dragon: string; turns: number }
   | { t: 'queue'; event: string; inTurns: number }
   | { t: 'flag'; key: string; value: number }
   | { t: 'listEdge'; by: number }
@@ -66,6 +68,7 @@ export interface Change {
 
 export interface Needs {
   coin?: number
+  renown?: number
   freeDragon?: boolean
   tierAtLeast?: { figure: string; tier: Tier }
 }

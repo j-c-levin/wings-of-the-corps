@@ -142,7 +142,7 @@ describe('the price of failure is paid in bodies and time', () => {
       resolveReturns(s)
       if (officer(s, 'edmund').status !== 'dead') continue
       expect(figure(s, 'barham').tier).toBe(1 - KIN_GRIEF)
-      expect(figure(s, 'barham').memory).toContain('you lost Edmund Barham on the r-officer')
+      expect(figure(s, 'barham').memory).toContain('you lost Edmund Barham under your command')
       expect(s.reports[0].changes).toContainEqual({ label: 'Lord Barham', detail: `+1 → ${1 - KIN_GRIEF}`, tone: 'bad' })
       checked = true
     }
@@ -156,7 +156,7 @@ describe('the price of failure is paid in bodies and time', () => {
     s.active[0].success = 0
     s.turn = s.active[0].returnsOn
     resolveReturns(s)
-    expect(figure(s, 'harcourt').memory).toContain('you let him down over the r-patron')
+    expect(figure(s, 'harcourt').memory).toContain('you failed his errand')
   })
 
   it('risks an officer on every difficulty-3 order and the dragon on every difficulty-4 one', () => {
@@ -225,8 +225,8 @@ describe('memory reads as things done', () => {
     expect(after('favour')).toEqual(['you favoured Lord Barham over her'])
   })
 
-  it('falls back to the matter itself when nobody else gained', () => {
-    expect(after('cross')).toEqual(['you crossed her in the matter of a Crossing'])
+  it('falls back to a phrase by cause, never the event title, when nobody else gained', () => {
+    expect(after('cross')).toEqual(['you slighted her in company'])
   })
 
   it('brings the grievance to the list in a sentence that reads', () => {

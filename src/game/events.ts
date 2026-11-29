@@ -1,8 +1,8 @@
-import { EVENT_GAP, EXTREME_WEIGHT, ORDER_SHARE, QUIET_COST, SOUND_POWER } from './balance'
+import { EVENT_GAP, EXTREME_WEIGHT, FIRST_ORDER_BY, FIRST_ORDER_MAX, ORDER_DROUGHT, ORDER_SHARE, QUIET_COST, SOUND_POWER } from './balance'
 import { ALL_EVENTS } from './content/events'
 import { OPENING_ID, SPONSORSHIP } from './content/events/opening'
 import { applyEffects, fill, previewEffects } from './effects'
-import { leastRecent, offerOrder, titled } from './orders'
+import { lastOrderTurn, leastRecent, offerOrder } from './orders'
 import { chance, next, pick } from './rng'
 import { Unresolvable, figure, freeDragons, officer, remember } from './state'
 import type { Change, Effect, EventTemplate, Figure, GameState, OptionTemplate, Slots, Tier } from './types'
@@ -106,11 +106,22 @@ export function orderShare(s: GameState): number {
   return s.dragons.length ? ORDER_SHARE * (sound / s.dragons.length) ** SOUND_POWER : 0
 }
 
+export function firstOrderDue(s: GameState): boolean {
+  return lastOrderTurn(s) === null && s.turn >= FIRST_ORDER_BY && freeDragons(s).length > 0
+}
+
+export function orderDrought(s: GameState): boolean {
+  const last = lastOrderTurn(s)
+  return last !== null && s.turn - last > ORDER_DROUGHT && freeDragons(s).length > 0
+}
+
 export function pickNext(s: GameState): void {
-  const wantOrder = freeDragons(s).length > 0 && chance(s, orderShare(s))
-  if (wantOrder && offerOrder(s)) return
+  const cap = lastOrderTurn(s) === null ? FIRST_ORDER_MAX : 4
+  if (firstOrderDue(s) && offerOrder(s, cap)) return
+  const wantOrder = freeDragons(s).length > 0 && (orderDrought(s) || chance(s, orderShare(s)))
+  if (wantOrder && offerOrder(s, cap)) return
   if (drawEvent(s)) return
-  if (offerOrder(s)) return
+  if (offerOrder(s, cap)) return
   instantiate(s, QUIET_ID)
 }
 
@@ -118,7 +129,7 @@ function effectsOf(s: GameState, o: OptionTemplate, slots: Slots): Effect[] {
   return typeof o.effects === 'function' ? o.effects(structuredClone(s), slots) : o.effects
 }
 
-export type OptionLock = 'coin' | 'dragon' | 'standing' | 'other'
+export type OptionLock = 'coin' | 'renown' | 'dragon' | 'standing' | 'other'
 
 function optionAvailability(
   s: GameState,
@@ -127,6 +138,9 @@ function optionAvailability(
 ): { available: boolean; reason: string | null; lock: OptionLock | null } {
   const n = o.needs
   if (n?.coin !== undefined && s.coin < n.coin) return { available: false, reason: `Needs ${n.coin} coin`, lock: 'coin' }
+  if (n?.renown !== undefined && s.renown < n.renown) {
+    return { available: false, reason: `Needs ${n.renown} renown`, lock: 'renown' }
+  }
   if (n?.freeDragon && freeDragons(s).length === 0) return { available: false, reason: 'No dragon is free', lock: 'dragon' }
   if (n?.tierAtLeast) {
     const f = figure(s, slots[n.tierAtLeast.figure] ?? n.tierAtLeast.figure)
@@ -161,8 +175,9 @@ function sponsorChanges(s: GameState, templateId: string, optionId: string, appl
 }
 
 function previewOption(s: GameState, templateId: string, o: OptionTemplate, slots: Slots): Change[] {
-  const need = o.needs?.coin ?? 0
-  const trial = s.coin < need ? { ...s, coin: need } : s
+  const coin = o.needs?.coin ?? 0
+  const renown = o.needs?.renown ?? 0
+  const trial = s.coin < coin || s.renown < renown ? { ...s, coin: Math.max(s.coin, coin), renown: Math.max(s.renown, renown) } : s
   try {
     return [...previewEffects(trial, effectsOf(trial, o, slots), slots), ...sponsorChanges(s, templateId, o.id, false)]
   } catch (e) {
@@ -204,12 +219,20 @@ export function currentView(
   }
 }
 
+const LAPSE: Record<EventTemplate['category'], (them: string) => string> = {
+  opening: (them) => `you passed over ${them}`,
+  society: (them) => `you slighted ${them} in company`,
+  favour: (them) => `you did not oblige ${them}`,
+  covert: (them) => `you crossed ${them} in the running of your covert`,
+  consequence: (them) => `you went against ${them} when it counted`,
+}
+
 function slightPhrase(
   s: GameState,
   f: Figure,
   effects: Effect[],
   slots: Slots,
-  title: string,
+  category: EventTemplate['category'],
   before: Map<string, number>,
 ): string {
   const memo = effects.find(
@@ -219,7 +242,7 @@ function slightPhrase(
   const them = f.gender === 'f' ? 'her' : 'him'
   const favoured = s.figures.find((x) => x.tier > before.get(x.id)!)
   if (favoured) return `you favoured ${favoured.name} over ${them}`
-  return `you crossed ${them} in the matter of ${titled(title)}`
+  return LAPSE[category](them)
 }
 
 export function choose(s: GameState, optionId: string): void {
@@ -234,7 +257,7 @@ export function choose(s: GameState, optionId: string): void {
   const effects = effectsOf(s, o, c.slots)
   const changes = [...applyEffects(s, effects, c.slots), ...sponsorChanges(s, t.id, o.id, true)]
   const title = fill(t.title, c.slots, s)
-  for (const f of s.figures) if (f.tier < before.get(f.id)!) remember(s, f.id, slightPhrase(s, f, effects, c.slots, title, before))
+  for (const f of s.figures) if (f.tier < before.get(f.id)!) remember(s, f.id, slightPhrase(s, f, effects, c.slots, t.category, before))
   s.result = { title, text: fill(o.result, c.slots, s), changes }
   s.current = null
   s.phase = 'result'

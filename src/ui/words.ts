@@ -46,6 +46,7 @@ export function statusText(st: { state: 'home' | 'away' | 'mending'; until: numb
 }
 
 export const STANDING_LINES: Record<StandingWord, string> = {
+  unremarked: 'Too new in command for much to be expected of you yet.',
   secure: 'Well clear of what is expected of you.',
   comfortable: 'Clear of what is expected of you, with something to spare.',
   watched: 'Only just above what is expected of you.',

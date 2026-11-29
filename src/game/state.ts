@@ -111,12 +111,14 @@ export const freeHands = (s: GameState): Officer[] => hands(s).filter((o) => o.h
 
 export const eligibleCandidates = freeHands
 
-export type StandingWord = 'secure' | 'comfortable' | 'watched' | 'in danger' | 'patience nearly spent'
+export type StandingWord = 'unremarked' | 'secure' | 'comfortable' | 'watched' | 'in danger' | 'patience nearly spent'
 
 export function standingRead(s: GameState): { word: StandingWord; goal: number } {
   const margin = s.renown - s.expectation
   const word: StandingWord =
-    margin < 0
+    s.turn < RELIEF_FROM && margin < 2 * STANDING_MARGIN
+      ? 'unremarked'
+      : margin < 0
       ? s.underFor >= UNDER_LIMIT - 2 || margin <= -2 * STANDING_MARGIN
         ? 'patience nearly spent'
         : 'in danger'

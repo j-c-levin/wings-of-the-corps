@@ -24,6 +24,7 @@ function applyOne(s: GameState, e: Effect, slots: Slots): Change | null {
       const f = figure(s, r(e.figure))
       const from = f.tier
       const to = moveTier(s, f.id, e.by)
+      if (to === from) return null
       return { label: f.name, detail: `${signed(from)} → ${signed(to)}`, tone: toneOf(to - from) }
     }
     case 'serve': {
@@ -79,6 +80,11 @@ function applyOne(s: GameState, e: Effect, slots: Slots): Change | null {
       const d = dragon(s, r(e.dragon))
       d.mendingUntil = s.turn + e.turns
       return { label: d.name, detail: `mending for ${e.turns} turns`, tone: 'bad' }
+    }
+    case 'away': {
+      const d = dragon(s, r(e.dragon))
+      d.awayUntil = Math.max(d.awayUntil ?? 0, s.turn + e.turns)
+      return { label: d.name, detail: `away for ${e.turns} turns`, tone: 'bad' }
     }
     case 'queue': {
       s.queue.push({ event: e.event, onTurn: s.turn + e.inTurns, slots: { ...slots } })

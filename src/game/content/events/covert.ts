@@ -15,6 +15,8 @@ import {
   listIn,
   listWithin,
   loyalty,
+  absent,
+  slight,
   mend,
   people,
   promiseKey,
@@ -23,7 +25,6 @@ import {
   renown,
   sound,
   staged,
-  tier,
   tierOf,
   unpromised,
   type Chooser,
@@ -87,7 +88,7 @@ const offerFromKent: EventTemplate = {
       label: 'Promise {officer} your next egg',
       effects: (s, slots) => [
         loyalty('officer', 1),
-        tier('fane', -1),
+        slight('fane', -1, 'you promised your next egg to his man'),
         flag(promiseKey(slots.officer), s.nextList.number),
       ],
       result:
@@ -254,7 +255,7 @@ const dragonsShare: EventTemplate = {
     {
       id: 'crown',
       label: 'Explain that prizes are the Crown’s',
-      effects: [mend('dragon', 3)],
+      effects: [absent('dragon', 3)],
       result:
         '‘I do not see that the Crown was there,’ says {dragon}, and declines to fly anywhere until the matter has been thought over properly. This is expected to take some days.',
     },
@@ -276,14 +277,14 @@ const sunningRock: EventTemplate = {
     {
       id: 'a',
       label: 'Give the rock to {a}',
-      effects: [mend('b', 3)],
+      effects: [absent('b', 3)],
       result:
         '{a} takes possession with dignity. {b} says that it did not want the rock, has never wanted the rock, and will not be flying anywhere for the present, thank you.',
     },
     {
       id: 'b',
       label: 'Give the rock to {b}',
-      effects: [mend('a', 3)],
+      effects: [absent('a', 3)],
       result:
         '{b} stretches out upon it at full length. {a} observes that seniority evidently counts for nothing in this covert, and retires to the far end of the clearing to be wounded about it for some days.',
     },
@@ -344,6 +345,7 @@ const passedOver: EventTemplate = {
     {
       id: 'mention',
       label: 'Give away the credit',
+      needs: { renown: 2 },
       effects: [
         record('officer', 1, 'Commended for the conduct of the patrols'),
         loyalty('officer', 1),
@@ -380,6 +382,7 @@ const sneeze: EventTemplate = {
     {
       id: 'fly',
       label: 'Take the dragon at its word',
+      needs: { renown: 2 },
       effects: [renown(-2)],
       result:
         '{dragon} flies the patrol and sneezes over Dover from two hundred feet, to the lasting injury of a market-day. The mayor has written to the Admiralty, and the Admiralty has written to you. {dragon} maintains that it was dust.',
@@ -388,7 +391,7 @@ const sneeze: EventTemplate = {
       id: 'cordial',
       label: 'Beg {harcourt}’s West India cordial',
       needs: { tierAtLeast: { figure: 'harcourt', tier: 1 } },
-      effects: [tier('harcourt', -1)],
+      effects: [slight('harcourt', -1, 'you begged his West India cordial for a dragon')],
       result:
         '{harcourt} keeps a ship’s surgeon who swears by rum, limes and cayenne, by the gallon. He sends a cask, remarking that he seems to hear from the covert chiefly when it wants something. {dragon} pronounces it excellent and is flying by Thursday.',
     },
@@ -417,6 +420,7 @@ const wager: EventTemplate = {
     {
       id: 'laugh',
       label: 'Laugh, and let it go',
+      needs: { renown: 1 },
       effects: [loyalty('officer', 1), renown(-1)],
       result:
         'You say that you did worse at that age, which is true. {officer} would now follow you anywhere. The post-captain dines out on the Corps’ notion of discipline all season.',
@@ -447,7 +451,7 @@ const lochLaggan: EventTemplate = {
       id: 'fly',
       label: 'Send {officer} north on {dragon}',
       needs: { freeDragon: true },
-      effects: [record('officer', 1, 'Passed the formation course at Loch Laggan'), mend('dragon', 3)],
+      effects: [record('officer', 1, 'Passed the formation course at Loch Laggan'), absent('dragon', 3)],
       result:
         '{dragon} carries {officer} to Scotland and comes home alone, blown, chilled, and of the opinion that it is not a stage-coach. It will want rest and mutton before it is fit for anything. {officer} follows by the mail with a certificate and a way of looking at your formation-flying that you could do without.',
     },
@@ -455,7 +459,7 @@ const lochLaggan: EventTemplate = {
       id: 'pike',
       label: 'Beg a passage north from {pike}',
       needs: { tierAtLeast: { figure: 'pike', tier: 1 } },
-      effects: [tier('pike', -1), record('officer', 1, 'Passed the formation course at Loch Laggan')],
+      effects: [slight('pike', -1, 'you begged a passage north of him'), record('officer', 1, 'Passed the formation course at Loch Laggan')],
       result:
         '{pike}’s courier is going that way and takes a passenger. {pike} does not refuse you; he observes merely that his wing is not a stage-coach, and you understand that you have had your one ride. {officer} passes the course.',
     },
@@ -523,14 +527,14 @@ const inspects: EventTemplate = {
     {
       id: 'laugh',
       label: 'Laugh, and let it stand',
-      effects: [tier('barham', -1), renown(1)],
+      effects: [slight('barham', -1, 'you let your dragon mock him and laughed'), renown(1)],
       result:
         'The crew are still repeating it. {barham} smiles as a man smiles in a division he is about to lose, and remembers an engagement in town.',
     },
     {
       id: 'rebuke',
       label: 'Rebuke {dragon} before him',
-      effects: [mend('dragon', 3)],
+      effects: [absent('dragon', 3)],
       result: 
         'The matter passes off, and {barham} drives home no worse disposed than he came. {dragon} is another matter: it was only asking, nobody ever explains anything, and it does not feel in the least like flying.',
     },
@@ -569,7 +573,7 @@ const runaway: EventTemplate = {
     {
       id: 'take',
       label: 'Take her on as an ensign',
-      effects: [tabitha, tier('wetherby', -1)],
+      effects: [tabitha, slight('wetherby', -1, 'you took a runaway girl into the Corps without leave')],
       result: 
         'The saddler complains to the magistrate, the magistrate to the Admiralty, and the complaint comes to rest with {wetherby}, who can find no form for a girl who has enlisted herself. The new ensign sleeps in the harness-loft and already has the ground crew doing as they are told.',
     },
@@ -615,6 +619,7 @@ const affair: EventTemplate = {
     {
       id: 'fists',
       label: 'Let them settle it with fists',
+      needs: { renown: 2 },
       effects: [renown(-2)],
       result:
         'It lasts four minutes behind the feeding-pens and ends in a draw and a shared bucket of water. They are friends by dinner. A neighbouring squire saw the whole of it from his gig, and the county now knows how the Corps settles its differences.',
@@ -644,7 +649,7 @@ const beforeTheBoard: EventTemplate = {
       id: 'dinner',
       label: 'Ask {patron} to have {officer} to dine',
       needs: { tierAtLeast: { figure: 'patron', tier: 1 } },
-      effects: [tier('patron', -1), edge(1)],
+      effects: [slight('patron', -1, 'you made a recruiting-office of a dinner-table'), edge(1)],
       result:
         '{patron} gives a dinner at which {officer} is placed beside a commissioner’s wife and talked of as a coming name. It answers very well. {patron} lets you know afterwards that a dinner-table is not a recruiting-office, and that the favour is not one to be asked every season.',
     },
@@ -684,6 +689,7 @@ const crewChief: EventTemplate = {
     {
       id: 'trust',
       label: 'Give {officer} the dawn patrol',
+      needs: { renown: 1 },
       effects: [loyalty('officer', 1), renown(-1)],
       result:
         '{officer} takes out the dawn patrol and brings it home ten minutes late, with every sail counted twice. The Admiralty notes the ten minutes. {officer} notes that the commander was watching, and goes about the clearing like someone who means to stay.',
@@ -725,6 +731,7 @@ const berthElsewhere: EventTemplate = {
     {
       id: 'outbid',
       label: 'Give {officer} a reason to stay',
+      needs: { renown: 3 },
       effects: [
         loyalty('officer', 1),
         record('officer', 1, 'Commended by name to the Admiralty'),

@@ -460,7 +460,7 @@ describe('declineOrder', () => {
     expect(figure(s, 'cray').tier).toBe(0)
     expect(figure(s, 'wetherby').tier).toBe(0)
     expect(s.result?.changes).toEqual(shown)
-    expect(figure(s, 'cray').memory).toEqual(['you begged off Test t-lost'])
+    expect(figure(s, 'cray').memory).toEqual(['you turned down the Admiralty’s orders'])
   })
 
   it('takes what renown there is and one step of regard, never more', () => {
@@ -485,7 +485,7 @@ describe('declineOrder', () => {
     declineOrder(s)
     expect(figure(s, PATRON_A_ID).tier).toBe(0)
     expect(s.renown).toBe(0)
-    expect(figure(s, PATRON_A_ID).memory).toEqual(['you would not fly Test t-patron for him'])
+    expect(figure(s, PATRON_A_ID).memory).toEqual(['you would not fly his errand'])
   })
 })
 

@@ -503,7 +503,7 @@ function hatch(s: GameState, l: ListState): void {
   const free = DRAGON_NAMES.filter((n) => !taken.has(n))
   const name = free.length ? pick(s, free) : `${pick(s, DRAGON_NAMES)} the Younger`
   const temper = pick(s, TEMPERS)
-  s.dragons.push({ id: `dragon-${l.number}`, name, breed, captainId: o.id, temper, awayUntil: null, mendingUntil: null })
+  s.dragons.push({ id: `dragon-${l.number}`, name, breed, captainId: o.id, temper, awayUntil: null, mendingUntil: null, since: s.turn })
   o.rank = 'captain'
   o.deeds.push(`Took ${name} from the shell`)
   s.listEdge = 0

@@ -228,6 +228,7 @@ describe('scheduleNextList', () => {
 describe('standingRead', () => {
   it('reads the gap between renown and expectation', () => {
     const s = newMission(1)
+    s.turn = 20
     s.renown = 30
     s.expectation = 10
     expect(standingRead(s).word).toBe('secure')

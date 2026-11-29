@@ -6,6 +6,7 @@ import {
   coin,
   flag,
   earn,
+  edge,
   flewPrivateErrandSince,
   fx,
   hands,
@@ -17,9 +18,9 @@ import {
   queue,
   record,
   renown,
+  tierOf,
   staged,
   slight,
-  tier,
   warm,
 } from './helpers'
 
@@ -37,21 +38,21 @@ const hostRemembers: EventTemplate = {
     {
       id: 'barham',
       label: 'Dine with {barham}',
-      effects: [tier('ashcombe', -1)],
+      effects: [slight('ashcombe', -1, 'you sat at another’s table a second time')],
       result:
         '{barham} receives you as a man receives a debt paid late: correctly, and without thanks. {ashcombe} kept your place empty until the soup, so that her guests might see it, and has told every one of them whose it was.',
     },
     {
       id: 'ashcombe',
       label: 'Go to {ashcombe}',
-      effects: [tier('barham', -1)],
+      effects: [slight('barham', -1, 'you went to another’s rout a second time')],
       result:
         '{ashcombe} forgives you by degrees over four rubbers of whist, and counts the evening as no more than her due. {barham} dined beside an empty chair for the second time, and tells his club that he does not lay a third place for an aviator.',
     },
     {
       id: 'duty',
       label: 'Plead duty a second time',
-      effects: [renown(1), tier('ashcombe', -1), tier('barham', -1)],
+      effects: [renown(1), slight('ashcombe', -1, 'you pleaded duty to her twice'), slight('barham', -1, 'you pleaded duty to him twice')],
       result:
         'You fly the patrol again, and it is noticed at the Admiralty that the covert is never off its station. It is noticed in Mayfair too. {ashcombe} writes that she will not trouble you again, and {barham} does not write at all.',
     },
@@ -70,14 +71,14 @@ const clerkTalks: EventTemplate = {
     {
       id: 'own',
       label: 'Own that you paid him',
-      effects: [tier('wetherby', -2)],
+      effects: [slight('wetherby', -2, 'you bought one of his clerks')],
       result:
         'You write that the money was yours and the question was yours. {wetherby} replies in his own hand that he had thought better of you, and that he will read your returns in future as he reads a tradesman’s bill. The clerk keeps his place.',
     },
     {
       id: 'deny',
       label: 'Deny it, and let the clerk answer',
-      effects: [tier('wetherby', -1), renown(-2)],
+      effects: [slight('wetherby', -1, 'you lied to him about his clerk'), renown(-2)],
       result:
         'Your word is taken against a clerk’s, as it was bound to be, and he is turned out without a character. {wetherby} believes you officially, and no further. The other clerks, who copy every paper that bears your name, believe the clerk.',
     },
@@ -103,14 +104,18 @@ const pikeLearns: EventTemplate = {
     {
       id: 'clerk',
       label: 'Blame a careless clerk',
-      effects: [slight('pike', -2, 'you sold his packets to Kent and blamed a clerk')],
+      effects: fx(slight('pike', -2, 'you sold his packets to Kent and blamed a clerk'), (s) => (tierOf(s, 'pike') <= -3 ? [renown(-1)] : [])),
       result:
         '{pike} has the covering note, in your hand, with the price upon it. He does not reply. In the north your name is now mentioned occasionally, which from that wing is no compliment.',
     },
     {
       id: 'thief',
       label: 'Say that {fane} had them stolen',
-      effects: [slight('pike', -1, 'you sold his packets to Kent'), slight('fane', -1, 'you called him a thief to {pike}')],
+      effects: fx(
+        slight('pike', -1, 'you sold his packets to Kent'),
+        slight('fane', -1, 'you called him a thief to {pike}'),
+        (s) => (tierOf(s, 'pike') <= -3 && tierOf(s, 'fane') <= -3 ? [renown(-1)] : []),
+      ),
       result:
         '{pike} half believes it. {fane}, who paid good money and is now called a thief for his pains, believes nothing of the kind.',
     },
@@ -129,13 +134,14 @@ const packetNoticed: EventTemplate = {
     {
       id: 'name',
       label: 'Name {wetherby}',
-      effects: fx(warm('cray'), tier('wetherby', -2)),
+      effects: fx(warm('cray'), slight('wetherby', -2, 'you named him over the packet to Bath')),
       result:
         '{cray} has waited eleven years to catch the Secretary in an irregularity, and is almost fond of you for it. {wetherby} keeps his place, barely, and will remember who gave him up for as long as he keeps anything.',
     },
     {
       id: 'own',
       label: 'Say the letter was your own',
+      needs: { renown: 3 },
       effects: [renown(-3), earn('wetherby')],
       result:
         'You are reprimanded in writing, and the reprimand is entered. {wetherby} countersigns it without a tremor, and a week later lets you know through a third party that he considers himself very much in your debt.',
@@ -143,7 +149,7 @@ const packetNoticed: EventTemplate = {
     {
       id: 'silence',
       label: 'Decline to say',
-      effects: [tier('cray', -1), renown(-1)],
+      effects: [slight('cray', -1, 'you would not tell him who flew to Bath'), renown(-1)],
       result:
         'You reply that it was a private matter. {cray} calls this insolence. {wetherby} breathes again, and supposes that you were only being prudent on your own account.',
     },
@@ -170,7 +176,7 @@ const loanDue: EventTemplate = {
     {
       id: 'defer',
       label: 'Ask for another month',
-      effects: [tier('wexford', -1), queue('loan-called', 4)],
+      effects: [slight('wexford', -1, 'you asked her for more time on the note'), queue('loan-called', 4)],
       result:
         'The clerk writes ‘deferred’ across the note in red. {wexford} says nothing whatever about it, and charges you for the silence.',
     },
@@ -178,7 +184,7 @@ const loanDue: EventTemplate = {
       id: 'service',
       label: 'Offer her a dragon’s services',
       needs: { freeDragon: true },
-      effects: [tier('wetherby', -1), flag('loan', 0)],
+      effects: [slight('wetherby', -1, 'you lent a King’s dragon to settle a private debt'), flag('loan', 0)],
       result:
         'Her bank’s letters reach Amsterdam two days ahead of every other house in the City, on a dragon the books show as exercising. {wetherby} audits the books. The note comes back to you torn across.',
     },
@@ -205,7 +211,7 @@ const loanCalled: EventTemplate = {
     {
       id: 'protest',
       label: 'Let the note go to protest',
-      effects: [tier('wexford', -2), renown(-2), flag('loan', 0)],
+      effects: [slight('wexford', -2, 'you let her note go to protest'), renown(-2), flag('loan', 0)],
       result:
         '{wexford} does not raise her voice. She sells your note to {fane} at a discount, and he has it framed. The City knows by Thursday that the covert does not pay.',
     },
@@ -224,7 +230,7 @@ const barhamCallsIn: EventTemplate = {
     {
       id: 'say',
       label: 'Say it',
-      effects: [tier('ashcombe', -1)],
+      effects: [slight('ashcombe', -1, 'you said Barham’s piece against her')],
       result:
         'You say it, to two commissioners and a clerk, and the protégé is passed over. {barham} considers the account closed. {ashcombe}, who has the whole story by nightfall, considers hers opened.',
     },
@@ -232,14 +238,14 @@ const barhamCallsIn: EventTemplate = {
       id: 'money',
       label: 'Offer him money after all',
       needs: { coin: 25 },
-      effects: [coin(-25), tier('barham', -1)],
+      effects: [coin(-25), slight('barham', -1, 'you offered him money in place of service')],
       result:
         'He takes it, at a price that has risen since you first declined to pay: twenty-five guineas to the election fund. {barham} remarks that he prefers a friend who knows his own mind the first time, and that he will not trouble you with a choice again.',
     },
     {
       id: 'refuse',
       label: 'Refuse outright',
-      effects: [tier('barham', -2)],
+      effects: [slight('barham', -2, 'you refused him the service you owed')],
       result:
         '{barham} reminds you, without heat, that you named the terms yourself. A commander who will pay neither in coin nor in kind is, in his experience, simply a commander who will not pay.',
     },
@@ -275,6 +281,7 @@ const signalBook: EventTemplate = {
     {
       id: 'uncle',
       label: 'Lay it before {harcourt}',
+      needs: { renown: 2 },
       effects: fx(warm('harcourt'), renown(-2), (s) => [flag('barnaby-kept', s.turn)]),
       result:
         '{harcourt} pays the Marine himself and is touched that you kept the boy on. He is so loud in his gratitude at his club that the Admiralty learns a signal-book was staked at hazard, and wishes to know whose.',
@@ -282,7 +289,7 @@ const signalBook: EventTemplate = {
     {
       id: 'home',
       label: 'Send the boy home',
-      effects: [leave('barnaby'), tier('harcourt', -1), loyalty('officer', 1)],
+      effects: [leave('barnaby'), slight('harcourt', -1, 'you sent his boy home in disgrace'), loyalty('officer', 1)],
       result:
         '{barnaby} is returned to his uncle with his trunks, his pointer and a civil letter. {harcourt} reads the letter as a judgment on the family, which it is. {officer}, who has been doing the boy’s watches for a month, thinks the better of you.',
     },
@@ -348,7 +355,7 @@ const promiseKept: EventTemplate = {
     {
       id: 'thanks',
       label: 'Take the thanks',
-      effects: (s, slots) => [earn('patron'), settled('kin')(s, slots)],
+      effects: (s, slots) => [tierOf(s, slots.patron) < 3 ? earn('patron') : edge(1), settled('kin')(s, slots)],
       result:
         '{patron} says, before witnesses, that you are a person to be relied upon. It will be remembered the next time you have something to ask.',
     },
@@ -377,14 +384,14 @@ const promiseBroken: EventTemplate = {
     {
       id: 'apologise',
       label: 'Call, and apologise',
-      effects: (s, slots) => [tier('patron', -1), renown(-2), settled('kin')(s, slots)],
+      effects: (s, slots) => [slight('patron', -1, 'you broke your word over {kin}'), renown(-2), settled('kin')(s, slots)],
       result:
         'You are kept waiting forty minutes in the hall and then forgiven in four, coldly. The story of the forty minutes is all over town by supper.',
     },
     {
       id: 'stand',
       label: 'Stand on your judgment',
-      effects: (s, slots) => [tier('patron', -2), settled('kin')(s, slots)],
+      effects: (s, slots) => [slight('patron', -2, 'you broke your word over {kin} and called it judgment'), settled('kin')(s, slots)],
       result:
         'You write that a commander chooses as the service requires. {patron} does not answer the letter. People who did not care for you before now have somewhere to dine.',
     },
@@ -445,14 +452,14 @@ const auntHears: EventTemplate = {
     {
       id: 'renew',
       label: 'Beg her pardon, and renew the promise',
-      effects: [tier('ashcombe', -1)],
+      effects: [slight('ashcombe', -1, 'you broke your promise for her niece')],
       result:
         'You say that it was necessity, and will not happen again. {ashcombe} accepts this as she would accept a second-best bonnet, and observes that a word given twice has generally been broken once.',
     },
     {
       id: 'withdraw',
       label: 'Tell her the promise is withdrawn',
-      effects: [tier('ashcombe', -2), loyalty('harriet', 1), flag(SAFE, 0)],
+      effects: [slight('ashcombe', -2, 'you withdrew your promise for her niece'), loyalty('harriet', 1), flag(SAFE, 0)],
       result:
         'You say that her niece is a King’s officer, and that you were wrong ever to promise otherwise. {ashcombe} leaves without her tea. The covert has the story before her carriage is out of the lane, and it will be waiting for {harriet}.',
     },
@@ -473,14 +480,14 @@ const auntMourns: EventTemplate = {
     {
       id: 'call',
       label: 'Go to her yourself',
-      effects: [tier('ashcombe', -2), renown(-1), flag(SAFE, 0)],
+      effects: [slight('ashcombe', -2, 'you lost her niece'), renown(-1), flag(SAFE, 0)],
       result:
         'You go up to town and say it to her face, which takes a morning. {ashcombe} hears you to the end and rings for the footman. The covert flew without its commander that day, and she will not be at home to you again this season.',
     },
     {
       id: 'write',
       label: 'Write, and stay with the covert',
-      effects: [tier('ashcombe', -3), flag(SAFE, 0)],
+      effects: [slight('ashcombe', -3, 'you lost her niece and sent a letter'), flag(SAFE, 0)],
       result:
         'You write four lines, there being no more to say. They come back unopened, under cover from her man of business. {ashcombe} has taken up the Corps as a subject, and you as her text.',
     },
@@ -502,6 +509,7 @@ const wordToAnOfficer: EventTemplate = {
     {
       id: 'amends',
       label: 'Make amends in your next despatch',
+      needs: { renown: 2 },
       effects: (s, slots) => [
         record('officer', 1, 'Commended by name to the Admiralty'),
         renown(-2),
@@ -576,6 +584,7 @@ const transfer: EventTemplate = {
     {
       id: 'amends',
       label: 'Mend it, at your own expense',
+      needs: { renown: 3 },
       effects: [
         loyalty('officer', 2),
         record('officer', 1, 'Commended by name to the Admiralty'),
@@ -587,6 +596,7 @@ const transfer: EventTemplate = {
     {
       id: 'refuse',
       label: 'Refuse to forward it',
+      needs: { renown: 2 },
       effects: [renown(-2), loyalty('officer', 1)],
       result:
         '{officer} appeals over your head, is refused there too, and stays on at the covert because there is nowhere else to stay, which is not at all the same as staying. The Admiralty has made a note of a commander whose officers write to it.',

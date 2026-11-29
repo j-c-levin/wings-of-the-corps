@@ -96,17 +96,26 @@ function resolvedSomewhere(e: EventTemplate): Effect[][] | null {
 
 const exercised = new Set<string>()
 
-function ledger(effects: Effect[]): Record<string, number> {
+function ledger(effects: Effect[], s?: GameState, slots: Slots = {}): Record<string, number> {
   const v: Record<string, number> = {}
   const add = (key: string, n: number) => (v[key] = (v[key] ?? 0) + n)
+  const tiers = new Map(s?.figures.map((f) => [f.id, f.tier as number]))
+  const moved = (figure: string, by: number) => {
+    const id = slots[figure] ?? figure
+    const from = tiers.get(id)
+    if (from === undefined) return by
+    const to = Math.max(-3, Math.min(3, from + by))
+    tiers.set(id, to)
+    return to === from ? 0 : by
+  }
   for (const e of effects) {
-    if (e.t === 'tier') add(`tier:${e.figure}`, e.by)
+    if (e.t === 'tier') add(`tier:${e.figure}`, moved(e.figure, e.by))
     else if (e.t === 'renown') add('renown', e.by)
     else if (e.t === 'coin') add('coin', e.by)
     else if (e.t === 'record') add(`record:${e.officer}`, e.by)
     else if (e.t === 'loyalty') add(`loyalty:${e.officer}`, e.by)
     else if (e.t === 'listEdge') add('edge', e.by)
-    else if (e.t === 'mend') add(`fit:${e.dragon}`, -e.turns)
+    else if (e.t === 'mend' || e.t === 'away') add(`fit:${e.dragon}`, -e.turns)
     else if (e.t === 'join') add(`crew:${e.officer.id}`, 1)
     else if (e.t === 'leave') add(`crew:${e.officer}`, -1)
     else if (e.t === 'hold') (add('insured', 1), add(`career:${e.officer}`, -1))
@@ -117,9 +126,9 @@ function ledger(effects: Effect[]): Record<string, number> {
   return v
 }
 
-function beats(a: Effect[], b: Effect[]): boolean {
-  const x = ledger(a)
-  const y = ledger(b)
+function beats(a: Effect[], b: Effect[], s?: GameState, slots: Slots = {}): boolean {
+  const x = ledger(a, s, slots)
+  const y = ledger(b, s, slots)
   const keys = [...new Set([...Object.keys(x), ...Object.keys(y)])]
   return keys.every((k) => (x[k] ?? 0) >= (y[k] ?? 0)) && keys.some((k) => (x[k] ?? 0) > (y[k] ?? 0))
 }
@@ -139,12 +148,19 @@ const GIFTS_AT_PLUS_TWO = new Set([
   'olive-branch/lean',
 ])
 
+function open(s: GameState, o: EventTemplate['options'][number], slots: Slots): boolean {
+  const need = o.needs?.tierAtLeast
+  if (!need) return true
+  const f = s.figures.find((x) => x.id === (slots[need.figure] ?? need.figure))
+  return !f || f.tier >= need.tier
+}
+
 function dominations(s: GameState, e: EventTemplate, slots: Slots): string[] {
   const effects = resolved(s, e, slots)
   const found: string[] = []
   e.options.forEach((a, i) =>
     e.options.forEach((b, j) => {
-      if (i !== j && !GIFTS_AT_PLUS_TWO.has(`${e.id}/${a.id}`) && beats(effects[i], effects[j])) {
+      if (i !== j && open(s, a, slots) && !GIFTS_AT_PLUS_TWO.has(`${e.id}/${a.id}`) && beats(effects[i], effects[j], s, slots)) {
         found.push(`${e.id}: ${a.id} beats ${b.id}`)
       }
     }),
@@ -154,8 +170,8 @@ function dominations(s: GameState, e: EventTemplate, slots: Slots): string[] {
 
 const CHEAP = 15
 
-function price(effects: Effect[]): string[] {
-  return Object.entries(ledger(effects))
+function price(effects: Effect[], s?: GameState, slots: Slots = {}): string[] {
+  return Object.entries(ledger(effects, s, slots))
     .filter(([, n]) => n < 0)
     .map(([key]) => key)
 }
@@ -163,10 +179,10 @@ function price(effects: Effect[]): string[] {
 function coinDodges(s: GameState, e: EventTemplate, slots: Slots): string[] {
   const effects = resolved(s, e, slots)
   const paysOtherwise = (i: number) =>
-    !GIFTS_AT_PLUS_TWO.has(`${e.id}/${e.options[i].id}`) && price(effects[i]).some((key) => key !== 'coin')
+    !GIFTS_AT_PLUS_TWO.has(`${e.id}/${e.options[i].id}`) && price(effects[i], s, slots).some((key) => key !== 'coin')
   return e.options.flatMap((o, i) => {
-    const paid = price(effects[i])
-    const cheap = paid.length === 1 && paid[0] === 'coin' && ledger(effects[i]).coin >= -CHEAP
+    const paid = price(effects[i], s, slots)
+    const cheap = paid.length === 1 && paid[0] === 'coin' && ledger(effects[i], s, slots).coin >= -CHEAP
     const others = e.options.map((_, j) => j).filter((j) => j !== i)
     return cheap && others.some(paysOtherwise) ? [`${e.id}/${o.id}`] : []
   })
@@ -578,7 +594,7 @@ function step(s: GameState, rnd: () => number, candidate?: string, cautious = fa
   if (c.kind === 'event') return choose(s, any(currentView(s)!.options.filter((o) => o.available)).id)
   if (c.kind === 'putForward') {
     const eligible = eligibleCandidates(s)
-    return putForward(s, candidate ?? eligible[0]?.id ?? null)
+    return putForward(s, eligible.find((o) => o.id === candidate)?.id ?? eligible[0]?.id ?? null)
   }
   const v = orderView(s)!
   const grave = cautious && ORDERS[c.templateId].stakes !== 'wounds'
