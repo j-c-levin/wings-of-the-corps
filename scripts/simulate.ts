@@ -33,6 +33,7 @@ export interface Run {
   eggsByList: Record<number, Breed | null>
   dragons: number
   accepted: number
+  longShots: number
   declined: number
   caughtShort: number
   high: number
@@ -73,7 +74,7 @@ function changeValue(s: GameState, b: Bot, c: Change): number {
   const n = Number(/[+-]?\d+/.exec(c.detail)?.[0] ?? 0)
   if (c.label === 'Renown') return n
   if (c.label === 'Coin') return n * 0.1
-  if (c.label === 'The next list') return 2 * n
+  if (c.label === 'The next list') return 2 * n * b.figureWeight
   if (s.figures.some((f) => f.name === c.label)) {
     const t = parseTiers(c.detail)
     if (t) return b.figureWeight * (TIER_VALUE[t[1]] - TIER_VALUE[t[0]])
@@ -136,10 +137,13 @@ function decideOrder(s: GameState, b: Bot, run: Run): void {
         : b.name === 'random'
           ? b.rand() < 0.5
           : b.name === 'courtier'
-            ? p >= (v.asker ? 0.65 : 0.85) && (woundsOnly || p >= 0.85)
+            ? v.asker
+              ? p >= 0.5
+              : p >= 0.85 && woundsOnly
             : p >= 0.65
   if (take) {
     run.accepted++
+    if (p < 0.65) run.longShots++
     return acceptOrder(s, ids, rider)
   }
   run.declined++
@@ -214,7 +218,7 @@ function claim(s: GameState, b: Bot): void {
   listClaim(s, breed)
 }
 
-export function runBot(name: BotName, seed: number): Run {
+export function runBot(name: BotName, seed: number, trace?: (line: string, s: GameState) => void): Run {
   const b: Bot = { name, rand: botRng(seed), figureWeight: name === 'courtier' ? 3 : 1 }
   const s = newMission(seed)
   const run: Run = {
@@ -223,6 +227,7 @@ export function runBot(name: BotName, seed: number): Run {
     eggsByList: {},
     dragons: 0,
     accepted: 0,
+    longShots: 0,
     declined: 0,
     caughtShort: 0,
     high: 0,
@@ -231,6 +236,10 @@ export function runBot(name: BotName, seed: number): Run {
   }
   while (s.phase !== 'ended' && s.turn <= TURN_CAP) {
     if (s.phase === 'result') {
+      trace?.(
+        `t${s.turn} renown ${s.renown} expect ${s.expectation.toFixed(1)} under ${s.underFor} coin ${s.coin} free ${s.dragons.filter((d) => (d.awayUntil ?? 0) <= s.turn && (d.mendingUntil ?? 0) <= s.turn).length}/${s.dragons.length} | ${s.result?.title}: ${s.result?.changes.map((c) => `${c.label} ${c.detail}`).join(', ')}${s.reports.map((r) => ` || ${r.title}: ${r.changes.map((c) => `${c.label} ${c.detail}`).join(', ')}`).join('')}`,
+        s,
+      )
       continueTurn(s)
     } else if (s.phase === 'list') {
       const l = s.list!
@@ -281,14 +290,19 @@ export function summarise(name: BotName, runs: Run[]): string[] {
     `${name.padEnd(9)} win ${pct(count('promoted'), n)}  relieved ${pct(count('relieved'), n)}  wing-lost ${pct(count('wing-lost'), n)}  stuck ${pct(count('stuck'), n)}  median turns ${median(runs.map((r) => r.turns))} (won ${median(runs.filter((r) => r.ending === 'promoted').map((r) => r.turns))}, max ${Math.max(...runs.map((r) => r.turns))})`,
     `          eggs  ${lists.join('  ')}`,
     `          dragons at end ${dragons.join(' ')}  won by turn 20 ${pct(runs.filter((r) => r.ending === 'promoted' && r.turns <= 20).length, n)}`,
-    `          orders accepted ${avg(runs.map((r) => r.accepted))} declined ${avg(runs.map((r) => r.declined))} caught short ${avg(runs.map((r) => r.caughtShort))}  figures at +2+ ${avg(runs.map((r) => r.high))} at -2- ${avg(runs.map((r) => r.low))}  officers lost ${avg(runs.map((r) => r.lost))}`,
+    `          orders accepted ${avg(runs.map((r) => r.accepted))} (under 65% ${avg(runs.map((r) => r.longShots))}) declined ${avg(runs.map((r) => r.declined))} caught short ${avg(runs.map((r) => r.caughtShort))}  figures at +2+ ${avg(runs.map((r) => r.high))} at -2- ${avg(runs.map((r) => r.low))}  officers lost ${avg(runs.map((r) => r.lost))}`,
   ]
 }
 
 function main(): void {
+  if (process.argv[2] === 'trace') {
+    const r = runBot(process.argv[3] as BotName, Number(process.argv[4] ?? 1), (line) => console.log(line))
+    return console.log(JSON.stringify(r))
+  }
   const n = Number(process.argv[2] ?? 500)
+  const from = Number(process.argv[3] ?? 1)
   for (const name of BOTS) {
-    const runs = Array.from({ length: n }, (_, i) => runBot(name, i + 1))
+    const runs = Array.from({ length: n }, (_, i) => runBot(name, from + i))
     console.log(summarise(name, runs).join('\n'))
   }
 }
