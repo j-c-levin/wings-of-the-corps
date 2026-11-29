@@ -1,51 +1,45 @@
-import { describe, it, expect } from 'vitest'
-import { createRng } from '../src/sim/rng'
+import { describe, expect, it } from 'vitest'
+import { chance, int, next, pick } from '../src/game/rng'
+import { baseState } from '../src/game/state'
 
-describe('createRng', () => {
-  it('same seed produces the same first 5 floats', () => {
-    const a = createRng(42)
-    const b = createRng(42)
-    const seqA = [a.next(), a.next(), a.next(), a.next(), a.next()]
-    const seqB = [b.next(), b.next(), b.next(), b.next(), b.next()]
+describe('rng', () => {
+  it('gives the same sequence for the same seed', () => {
+    const a = baseState(7)
+    const b = baseState(7)
+    const seqA = Array.from({ length: 10 }, () => next(a))
+    const seqB = Array.from({ length: 10 }, () => next(b))
     expect(seqA).toEqual(seqB)
   })
 
-  it('produces values in [0,1)', () => {
-    const rng = createRng(1)
+  it('differs between seeds and stays in [0, 1)', () => {
+    const a = baseState(1)
+    const b = baseState(2)
+    expect(next(a)).not.toBe(next(b))
     for (let i = 0; i < 1000; i++) {
-      const v = rng.next()
-      expect(v).toBeGreaterThanOrEqual(0)
-      expect(v).toBeLessThan(1)
+      const n = next(a)
+      expect(n).toBeGreaterThanOrEqual(0)
+      expect(n).toBeLessThan(1)
     }
   })
 
-  it('setState(getState()) roundtrip continues the sequence identically', () => {
-    const a = createRng(99)
-    a.next()
-    a.next()
-    const s = a.getState()
-    const expected = [a.next(), a.next(), a.next()]
-
-    const b = createRng(0)
-    b.setState(s)
-    expect([b.next(), b.next(), b.next()]).toEqual(expected)
+  it('int is inclusive of both ends', () => {
+    const s = baseState(3)
+    const seen = new Set(Array.from({ length: 200 }, () => int(s, 2, 5)))
+    expect([...seen].sort()).toEqual([2, 3, 4, 5])
   })
 
-  it('int(1,3) stays within bounds over 100 draws', () => {
-    const rng = createRng(7)
-    for (let i = 0; i < 100; i++) {
-      const v = rng.int(1, 3)
-      expect(v).toBeGreaterThanOrEqual(1)
-      expect(v).toBeLessThanOrEqual(3)
-      expect(Number.isInteger(v)).toBe(true)
-    }
+  it('pick chooses from the list and refuses an empty one', () => {
+    const s = baseState(4)
+    expect(['a', 'b', 'c']).toContain(pick(s, ['a', 'b', 'c']))
+    expect(() => pick(s, [])).toThrow()
   })
 
-  it('pick returns an element from the array', () => {
-    const rng = createRng(5)
-    const arr = ['a', 'b', 'c']
-    for (let i = 0; i < 50; i++) {
-      expect(arr).toContain(rng.pick(arr))
-    }
+  it('chance respects its probability', () => {
+    const s = baseState(5)
+    expect(chance(s, 0)).toBe(false)
+    expect(chance(s, 1)).toBe(true)
+    const hits = Array.from({ length: 4000 }, () => chance(s, 0.25)).filter(Boolean).length
+    expect(hits / 4000).toBeGreaterThan(0.22)
+    expect(hits / 4000).toBeLessThan(0.28)
   })
 })
