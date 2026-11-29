@@ -157,6 +157,34 @@ describe('currentView and choose', () => {
     expect(JSON.stringify(s)).toBe(before)
   })
 
+  it('says what an option costs and what kind of need shuts it', () => {
+    EVENTS['t-locks'] = event('t-locks', {
+      when: () => false,
+      options: [
+        { id: 'pay', label: 'Pay', needs: { coin: 20 }, effects: [{ t: 'coin', by: -20 }], result: '' },
+        {
+          id: 'lean',
+          label: 'Lean',
+          needs: { tierAtLeast: { figure: 'host', tier: 3 } },
+          effects: [{ t: 'tier', figure: 'host', by: -1 }],
+          result: '',
+        },
+        { id: 'fly', label: 'Fly', needs: { freeDragon: true }, effects: [], result: '' },
+        { id: 'plain', label: 'Do nothing', effects: [], result: '' },
+      ],
+    })
+    const s = at('t-locks')
+    expect(currentView(s)!.options.map((o) => [o.price, o.lock])).toEqual([
+      [20, 'coin'],
+      [null, 'standing'],
+      [null, 'dragon'],
+      [null, null],
+    ])
+    s.coin = 20
+    expect(currentView(s)!.options[0]).toMatchObject({ price: 20, lock: null, available: true })
+    expect(currentView(at('t-ghost'))!.options[0].lock).toBe('other')
+  })
+
   it('never lets function-form effects touch the state while rendering', () => {
     const s = at('t-fn')
     const before = JSON.stringify(s)

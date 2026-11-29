@@ -113,28 +113,30 @@ function effectsOf(s: GameState, o: OptionTemplate, slots: Slots): Effect[] {
   return typeof o.effects === 'function' ? o.effects(structuredClone(s), slots) : o.effects
 }
 
+export type OptionLock = 'coin' | 'dragon' | 'standing' | 'other'
+
 export function optionAvailability(
   s: GameState,
   o: OptionTemplate,
   slots: Slots,
-): { available: boolean; reason: string | null } {
+): { available: boolean; reason: string | null; lock: OptionLock | null } {
   const n = o.needs
-  if (n?.coin !== undefined && s.coin < n.coin) return { available: false, reason: `Needs ${n.coin} coin` }
-  if (n?.freeDragon && freeDragons(s).length === 0) return { available: false, reason: 'No dragon is free' }
+  if (n?.coin !== undefined && s.coin < n.coin) return { available: false, reason: `Needs ${n.coin} coin`, lock: 'coin' }
+  if (n?.freeDragon && freeDragons(s).length === 0) return { available: false, reason: 'No dragon is free', lock: 'dragon' }
   if (n?.tierAtLeast) {
     const f = figure(s, slots[n.tierAtLeast.figure] ?? n.tierAtLeast.figure)
     if (f.tier < n.tierAtLeast.tier) {
       const t = n.tierAtLeast.tier
-      return { available: false, reason: `Needs ${f.name} at ${t > 0 ? `+${t}` : t} or better` }
+      return { available: false, reason: `Needs ${f.name} at ${t > 0 ? `+${t}` : t} or better`, lock: 'standing' }
     }
   }
   try {
     const trial = structuredClone(s)
     applyEffects(trial, effectsOf(trial, o, slots), slots)
   } catch {
-    return { available: false, reason: 'Not possible now' }
+    return { available: false, reason: 'Not possible now', lock: 'other' }
   }
-  return { available: true, reason: null }
+  return { available: true, reason: null, lock: null }
 }
 
 function sponsorChanges(s: GameState, templateId: string, optionId: string, apply: boolean): Change[] {
@@ -169,6 +171,8 @@ export interface OptionView {
   label: string
   available: boolean
   reason: string | null
+  lock: OptionLock | null
+  price: number | null
   changes: Change[]
 }
 
@@ -188,6 +192,7 @@ export function currentView(
         id: o.id,
         label: fill(o.label, c.slots, s),
         ...availability,
+        price: o.needs?.coin ?? null,
         changes: previewOption(s, t.id, o, c.slots),
       }
     }),
