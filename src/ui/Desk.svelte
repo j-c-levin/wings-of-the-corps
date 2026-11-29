@@ -12,6 +12,14 @@
   let { s }: { s: GameState } = $props()
 
   let key = $derived(`${s.turn}-${s.phase}-${s.current?.kind ?? ''}`)
+  let settling = $state(false)
+
+  $effect(() => {
+    void key
+    settling = true
+    const t = setTimeout(() => (settling = false), 380)
+    return () => clearTimeout(t)
+  })
 </script>
 
 <div class="column desk">
@@ -36,7 +44,7 @@
         </section>
       {/if}
 
-      <div class="arrive hero" style:animation-delay="{s.phase === 'event' ? s.reports.length * 90 : 0}ms">
+      <div class="arrive hero" class:settling style:animation-delay="{s.phase === 'event' ? s.reports.length * 90 : 0}ms">
         {#if s.phase === 'result'}
           <ResultCard {s} />
         {:else if s.current?.kind === 'event'}
@@ -59,6 +67,11 @@
     margin-top: 16px;
     display: grid;
     gap: 12px;
+  }
+  .settling {
+    pointer-events: none;
+    -webkit-user-select: none;
+    user-select: none;
   }
   .reports {
     display: grid;

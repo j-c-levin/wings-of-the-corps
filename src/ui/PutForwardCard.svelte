@@ -9,6 +9,9 @@
 
   let candidates = $derived(eligibleCandidates(s))
   let held = $derived(s.officers.filter((o) => o.status === 'serving' && o.heldForDragonId !== null))
+  let riding = $derived(
+    s.officers.filter((o) => o.status === 'serving' && s.active.some((a) => a.riderId === o.id) && o.heldForDragonId === null),
+  )
   let breeds = $derived([...new Set(s.nextList.eggs)])
   let sealing = $state<string | null>(null)
 
@@ -71,7 +74,7 @@
         </span>
         {#if f}
           <span class="about kin">
-            <b>Kin to {f.name}</b>, who stands with you at {signed(f.tier)}. {figureRead(s, f.id).atList}
+            <b>Kin to {f.name}</b>, who stands with you at {signed(f.tier)}. {minus(figureRead(s, f.id).atList)}
           </span>
         {/if}
         {#if sealing === o.id}
@@ -80,9 +83,17 @@
       </button>
     {:else}
       <p class="nobody">
-        You have no officer who can stand: every one is a captain already, held beside a dragon, or gone.
+        You have no officer who can stand: every one is a captain already, held beside a dragon, away on an order, or gone.
       </p>
     {/each}
+
+    {#if riding.length}
+      <p class="held">
+        {#each riding as o (o.id)}
+          <span><b>{o.name}</b> is away on an order and cannot stand.</span>
+        {/each}
+      </p>
+    {/if}
 
     {#if held.length}
       <p class="held">
