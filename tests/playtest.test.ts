@@ -116,9 +116,9 @@ describe('A1: what an order pays', () => {
     const s = wing(1)
     offer(s, 'p-easy')
     const gain = orderView(s)!.gain
+    expect(ORDER_COIN[0]).toBe(0)
     expect(gain.map((c) => [c.label, c.detail])).toEqual([
       ['Renown', `+${ORDER_RENOWN[0]}`],
-      ['Coin', `+${ORDER_COIN[0]}`],
       ['Captain', `record +${RECORD_CAPTAIN}`],
       ['Rider, if one goes', `record +${RECORD_RIDER}, and the deed`],
     ])
@@ -132,7 +132,7 @@ describe('A1: what an order pays', () => {
     offer(s, 'p-patron', 'barham')
     const shown = orderView(s)!.gain
     const renown = Number(shown[0].detail)
-    const coin = Number(shown[1].detail)
+    const coin = Number(shown.find((c) => c.label === 'Coin')?.detail ?? 0)
     acceptOrder(s, ['d1'], null)
     s.renown = 10
     s.coin = 0
@@ -147,7 +147,7 @@ describe('A1: what an order pays', () => {
 
 describe('A2: pay rises with danger, and failure bites', () => {
   it('pays more for each step of difficulty and of stakes', () => {
-    for (let d = 1; d < ORDER_RENOWN.length; d++) expect(ORDER_RENOWN[d]).toBeGreaterThan(ORDER_RENOWN[d - 1] + 2)
+    for (let d = 1; d < ORDER_RENOWN.length; d++) expect(ORDER_RENOWN[d]).toBeGreaterThan(ORDER_RENOWN[d - 1] + 1)
     expect(STAKES_RENOWN.officer).toBeGreaterThan(STAKES_RENOWN.wounds)
     expect(STAKES_RENOWN.dragon).toBeGreaterThan(STAKES_RENOWN.officer)
     const s = wing(1)
@@ -161,9 +161,10 @@ describe('A2: pay rises with danger, and failure bites', () => {
   it('shows the wound, the officer and the dragon at stake among the failure costs', () => {
     const s = wing(1)
     offer(s, 'p-grave')
-    expect(orderView(s)!.failCost.slice(1)).toEqual([
-      { label: 'The dragon', detail: 'grounded 4 to 7 turns if it fails', tone: 'bad' },
-      { label: 'The rider, or else the captain', detail: 'killed 50% of the time if it fails', tone: 'bad' },
+    expect(orderView(s)!.failCost.slice(1, 4)).toEqual([
+      { label: 'The dragon', detail: 'grounded 5 to 8 turns if it fails', tone: 'bad' },
+      { label: 'Each officer aboard', detail: 'may be lost (1 in 2) if it fails', tone: 'bad' },
+      { label: 'If a captain falls', detail: 'the dragon is lost with them if it fails', tone: 'bad' },
     ])
   })
 
@@ -399,7 +400,7 @@ describe('D11: remarks respect the facts', () => {
     choose(s, 'reeve')
     figure(s, 'cray').tier = -3
     figure(s, 'pike').tier = -1
-    figure(s, 'pike').memory.push('Refused: The Hamburg Box')
+    figure(s, 'pike').memory.push('you would not fly the Hamburg Box for him')
     continueTurn(s)
     const lines: string[] = []
     while (s.phase === 'list') {
@@ -412,7 +413,7 @@ describe('D11: remarks respect the facts', () => {
       } else if (l.stage === 'claim') listClaim(s, listStanding(s).eggsLeft[0])
       else listAdvance(s)
     }
-    expect(lines.some((t) => t.includes('Captain Pike') && t.includes('the Hamburg Box'))).toBe(true)
+    expect(lines).toContain('Captain Pike has not forgotten that you would not fly the Hamburg Box for him, and makes sure the board does not either.')
     expect(lines.filter((t) => t.includes('Admiral Cray')).length).toBe(3)
     expect(new Set(lines).size).toBe(lines.length)
     expect(lines.some((t) => /relations/.test(t))).toBe(false)

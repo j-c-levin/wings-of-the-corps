@@ -18,6 +18,7 @@ import {
   renown,
   sound,
   staged,
+  slight,
   tier,
   tierOf,
   warm,
@@ -71,14 +72,14 @@ const launching: EventTemplate = {
       id: 'attend',
       label: 'Circle over the launching',
       needs: { freeDragon: true },
-      effects: fx(warm('harcourt'), coin(10), tier('ashcombe', -1)),
+      effects: fx(warm('harcourt'), coin(10), slight('ashcombe', -1, 'you circled over a sugar-merchant’s launching')),
       result:
         '{harcourt} presses ten guineas on you ‘for the beast’s dinner’ and has the newspapers told that the Corps attended. {ashcombe} takes in three newspapers, and has had your name taken off her Thursdays.',
     },
     {
       id: 'decline',
       label: 'Send your regrets',
-      effects: [tier('harcourt', -1)],
+      effects: [slight('harcourt', -1, 'you would not circle over his launching')],
       result:
         'The Amelia goes down the ways under an empty sky. {harcourt} tells his guests that the Corps is stretched very thin this season, and does not believe a word of it.',
     },
@@ -86,7 +87,7 @@ const launching: EventTemplate = {
       id: 'introduce',
       label: 'Ask {ashcombe} to receive him',
       needs: { tierAtLeast: { figure: 'ashcombe', tier: 2 } },
-      effects: [tier('harcourt', 2), tier('ashcombe', -1)],
+      effects: [tier('harcourt', 2), slight('ashcombe', -1, 'you asked her to receive {harcourt}')],
       result:
         'It costs you a good deal of your credit with {ashcombe}, who does not care to be asked such things, but {harcourt} is given twenty minutes and a cup of tea in Berkeley Square. He comes out a foot taller and tells you, with real feeling, that he will not forget it.',
     },
@@ -106,21 +107,21 @@ const inquiry: EventTemplate = {
     {
       id: 'pike',
       label: 'Speak for {pike}',
-      effects: [earn('pike'), tier('fane', -1)],
+      effects: [earn('pike'), slight('fane', -1, 'you spoke for {pike} before the board')],
       result:
         'You give the board the times, in order, from your own log. {pike} nods to you once on the stairs, and is understood by those who know him to have made a speech. {fane} is less brief about it.',
     },
     {
       id: 'fane',
       label: 'Let {fane}’s account stand',
-      effects: fx(warm('fane'), tier('pike', -1)),
+      effects: fx(warm('fane'), slight('pike', -1, 'you let {fane}’s account of Flamborough Head stand')),
       result:
         'The board finds that the Northern Wing was dilatory. {fane} sends you a dozen of claret. {pike}, who knows exactly who carried those signals, sends nothing at all.',
     },
     {
       id: 'forget',
       label: 'Remember nothing useful',
-      effects: [tier('cray', -1)],
+      effects: [slight('cray', -1, 'you remembered nothing useful before his board')],
       result:
         'You tell the board that the weather was thick and your recollection thicker. Neither captain can say that you spoke against him. {cray}, who sits on the board and has read your log, writes one word beside your name, and it is not a kind one.',
     },
@@ -292,7 +293,7 @@ const cardTable: EventTemplate = {
     {
       id: 'win',
       label: 'Take {fane}’s money',
-      effects: fx(warm('wexford'), coin(10), tier('fane', -1)),
+      effects: fx(warm('wexford'), coin(10), slight('fane', -1, 'you took his money at {wexford}’s table')),
       result:
         '{fane} plays as he flies, for the gallery, and you take ten guineas off him simply by attending to your cards. {wexford} cashes his note of hand on the spot, at a discount, and remarks that she likes a guest who can count. {fane} pays with a look, and will pay you again in some other coin.',
     },
@@ -300,14 +301,14 @@ const cardTable: EventTemplate = {
       id: 'throw',
       label: 'Let {fane} win',
       needs: { coin: 10 },
-      effects: fx(coin(-10), warm('fane'), tier('wexford', -1)),
+      effects: fx(coin(-10), warm('fane'), slight('wexford', -1, 'you let {fane} win at her table')),
       result:
         'You lead the wrong suit twice, and {fane} rises a winner for the first time this season, in high good humour with you. {wexford} watched the second lead from across the room. She says nothing, and deals you out of the next rubber.',
     },
     {
       id: 'rise',
       label: 'Play for sixpences and rise early',
-      effects: [tier('wexford', -1)],
+      effects: [slight('wexford', -1, 'you played for sixpences at her table and rose early')],
       result:
         'You risk nothing and lose nothing, and are in your bed by eleven. {wexford} does not ask twice a guest who treats her table as a hazard to be got through, and tells you so by not asking.',
     },
@@ -355,21 +356,25 @@ const vacancy: EventTemplate = {
     {
       id: 'barham',
       label: 'Write for {barham}’s man',
-      effects: fx(warm('barham'), tier('wexford', -1)),
+      effects: fx(warm('barham'), slight('wexford', -1, 'you wrote for {barham}’s man over her cousin')),
       result:
         '{barham}’s man has the post and the covert has his beef, which is no worse than before. {wexford} observes that she had taken you for a person who could count, and that she does not often have to revise an opinion.',
     },
     {
       id: 'wexford',
       label: 'Write for {wexford}’s cousin',
-      effects: fx(warm('wexford'), tier('barham', -1)),
+      effects: fx(warm('wexford'), slight('barham', -1, 'you wrote for {wexford}’s cousin over his man')),
       result:
         'The cousin is appointed, and the accounts balance for the first time in living memory. {barham} had as good as promised the place elsewhere, and does not enjoy finding that his word was only a word.',
     },
     {
       id: 'own',
       label: 'Write for the covert’s own quartermaster',
-      effects: [loyalty('officer', 1), tier('barham', -1), tier('wexford', -1)],
+      effects: [
+        loyalty('officer', 1),
+        slight('barham', -1, 'you wrote for the covert’s quartermaster over his man'),
+        slight('wexford', -1, 'you wrote for the covert’s quartermaster over her cousin'),
+      ],
       result:
         'The covert’s quartermaster, who has fed dragons honestly for twenty years, has the post, and {officer} carries the news round the mess as a thing that has never happened before. {barham} and {wexford} find, for once, that they agree. Each had counted on you, and each has been shown what the counting was worth.',
     },
@@ -460,14 +465,14 @@ const hustings: EventTemplate = {
       id: 'fly',
       label: 'Fly his colours',
       needs: { freeDragon: true },
-      effects: fx(warm('barham'), coin(15), tier('wetherby', -1), tier('ashcombe', -1)),
+      effects: fx(warm('barham'), coin(15), slight('wetherby', -1, 'you flew {barham}’s colours over the hustings at Maldon'), slight('ashcombe', -1, 'you flew {barham}’s colours against her great-nephew')),
       result:
         'Three passes over the market-place carry the election, the other side’s voters having mostly gone home. {barham} sends fifteen guineas for expenses. {wetherby} sends a copy of the regulation, underlined, and {ashcombe} knows whose dragon it was.',
     },
     {
       id: 'refuse',
       label: 'Refuse, and cite the regulation',
-      effects: fx(tier('barham', -1), warm('wetherby')),
+      effects: fx(slight('barham', -1, 'you would not fly his colours at Maldon'), warm('wetherby')),
       result:
         'You write that the Corps does not canvass. {wetherby} has your letter copied into the precedent book. {barham} loses Maldon by eleven votes and knows where at least eleven of them went.',
     },
@@ -475,7 +480,7 @@ const hustings: EventTemplate = {
       id: 'dine',
       label: 'Dine his committee instead',
       needs: { coin: 10 },
-      effects: [coin(-10), tier('ashcombe', -1)],
+      effects: [coin(-10), slight('ashcombe', -1, 'you dined the committee that stood against her great-nephew')],
       result:
         'You stand the committee a dinner at the Blue Boar and leave the dragon at home. {barham} allows that it was civil, and does not quite lay the result at your door. {ashcombe} has the name of everyone who sat down against her great-nephew, and yours is on it.',
     },

@@ -13,20 +13,11 @@ export const PUSH_KIN = [
   '{who} wonders whether {cand} would be on the list at all without a family to put {cand} there.',
 ]
 
-export const GRIEVANCE: Record<string, string[]> = {
-  'Refused: ': [
-    '{who} tells the board how {cand}’s commander would not fly {what} when asked.',
-    '{who} has not forgotten that {what} was refused, and the board hears all about it.',
-  ],
-  'Let down: ': [
-    '{who} recalls {what}, and how badly {cand}’s commander managed it.',
-    '{who} reminds the board who was trusted with {what}, and what came of it.',
-  ],
-  'Slighted: ': [
-    '{who} has not forgotten {what}, and makes sure the board does not either.',
-    '{who} mentions {what}, coldly, and lets the board draw its own conclusions about {cand}.',
-  ],
-}
+export const GRIEVANCE = [
+  '{who} has not forgotten that {what}, and makes sure the board does not either.',
+  '{who} reminds the board that {what}, and lets it draw its own conclusions about {cand}.',
+  '{who} tells the board, at length, how {what}.',
+]
 
 export const MORE_CANDIDATE_NAMES = [
   'Lt. Henry Ashdown', 'Lt. Charlotte Vane', 'Lt. Walter Pryor', 'Lt. Agnes Tolley',

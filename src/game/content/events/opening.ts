@@ -30,7 +30,7 @@ export const sponsorship: EventTemplate = {
       label: 'Put forward {harriet}, niece to {b}',
       effects: [
         { t: 'tier', figure: 'b', by: 1 },
-        { t: 'tier', figure: 'a', by: -1 },
+        { t: 'tier', figure: 'a', by: -1, memo: 'you put forward {harriet} over his nephew' },
       ],
       result:
         '{b} sends a note in her own hand, which those who know her say is unheard of. {a} hears of it at his club and is noticeably cooler at dinner.',
@@ -38,7 +38,7 @@ export const sponsorship: EventTemplate = {
     {
       id: 'reeve',
       label: 'Put forward {reeve}, who is simply the best',
-      effects: [{ t: 'tier', figure: 'b', by: -1 }],
+      effects: [{ t: 'tier', figure: 'b', by: -1, memo: 'you put forward {reeve} over her niece' }],
       result:
         '{reeve} goes red to the ears. {b} takes the slight to her niece exactly as personally as was feared, and {a} will still speak for you, but lets it be known that he does so as a kindness he does not mean to repeat.',
     },

@@ -22,6 +22,7 @@ import {
   putForward,
   speakPreview,
   standingRead,
+  turnsToList,
 } from '../src/game/index'
 import type { Breed, Change, Ending, GameState, OptionView, Tier } from '../src/game/index'
 
@@ -41,7 +42,15 @@ export interface Run {
   low: number
   lost: number
   bites: number
+  killed: number
+  dragonsLost: number
+  coin: number
+  priced: number
+  affordable: number
+  orderRenown: number
+  delivered: number
   offers: Record<string, number>
+  taken: Record<string, number>
 }
 
 const POWER: Record<Breed, number> = { winchester: 1, greyling: 1.5, greyCopper: 2, yellowReaper: 3 }
@@ -76,7 +85,7 @@ function parseTiers(detail: string): [number, number] | null {
 function changeValue(s: GameState, b: Bot, c: Change): number {
   const n = Number(/[+-]?\d+/.exec(c.detail)?.[0] ?? 0)
   if (c.label === 'Renown') return n
-  if (c.label === 'Coin') return n * 0.1
+  if (c.label === 'Coin') return n * (s.coin + n >= 20 ? 0.04 : 0.1)
   if (c.label === 'The next list') return 2 * n * b.figureWeight
   if (s.figures.some((f) => f.name === c.label)) {
     const t = parseTiers(c.detail)
@@ -97,8 +106,14 @@ function changeValue(s: GameState, b: Bot, c: Change): number {
   return 0
 }
 
-function chooseEvent(s: GameState, b: Bot): void {
-  const options = currentView(s)!.options.filter((o) => o.available)
+function chooseEvent(s: GameState, b: Bot, run: Run): void {
+  const all = currentView(s)!.options
+  const prices = all.filter((o) => o.price !== null && o.price >= 20 && o.price <= 30)
+  if (prices.length) {
+    run.priced++
+    if (prices.some((o) => o.available)) run.affordable++
+  }
+  const options = all.filter((o) => o.available)
   if (b.name === 'random') return choose(s, pickOf(b, options).id)
   const renownOf = (o: OptionView) =>
     o.changes.filter((c) => c.label === 'Renown').reduce((n, c) => n + Number(c.detail), 0)
@@ -118,16 +133,69 @@ function declineValue(s: GameState, b: Bot, changes: Change[]): number {
   return changes.reduce((n, c) => n + changeValue(s, b, c), 0)
 }
 
-function worthIt(s: GameState, b: Bot, p: number, atStake: string, riderAboard: boolean): boolean {
+const oneIn = (detail: string) => {
+  const m = /\(1 in (\d+)\)/.exec(detail)
+  return m ? 1 / Number(m[1]) : 0
+}
+
+interface Exposure {
+  renown: number
+  groundTurns: number
+  rider: number
+  captain: number
+  dragon: number
+}
+
+function exposure(changes: Change[]): Exposure {
+  const e: Exposure = { renown: 0, groundTurns: 0, rider: 0, captain: 0, dragon: 0 }
+  for (const c of changes) {
+    if (c.label === 'Renown') e.renown = -num(c.detail)
+    const g = /grounded (\d+) to (\d+)/.exec(c.detail)
+    if (g) e.groundTurns = (Number(g[1]) + Number(g[2])) / 2
+    if (c.label === 'Each officer aboard') e.rider = e.captain = oneIn(c.detail)
+    if (/dragon$/i.test(c.label) && /may be lost/.test(c.detail)) e.dragon = oneIn(c.detail)
+  }
+  return e
+}
+
+const heir = (s: GameState, dragonId: string) => s.officers.some((o) => o.status === 'serving' && o.heldForDragonId === dragonId)
+
+function canLoseDragon(s: GameState, ids: string[], e: Exposure): boolean {
+  return e.dragon > 0 || (e.captain > 0 && ids.some((id) => !heir(s, id)))
+}
+
+const listWithin = (s: GameState, turns: number) => {
+  const n = turnsToList(s)
+  return n !== null && n <= turns
+}
+
+const DRAGON_VALUE = 8, OFFICER_VALUE = 2, IDLE_TURN = 1, SPARED_TURN = 0.3
+
+function steadyTakes(s: GameState, b: Bot, ids: string[], rider: string | null, p: number): boolean {
   const v = orderView(s)!
-  const gain = renownIn(v.gain) + (v.asker ? 2 * b.figureWeight : 0)
-  const fail = -renownIn(v.failCost) + (v.asker ? 3 * b.figureWeight : 0)
-  const lone = s.dragons.length > 1 ? 14 : 40
-  const stake = atStake === 'wounds and time' ? 2.5 : atStake === 'the dragon itself' ? lone : riderAboard ? 7 : lone / 2
+  const e = exposure(v.failCost)
+  const wing = s.dragons.length
+  if (p < 0.5 || (wing === 1 && canLoseDragon(s, ids, e))) return false
+  const others = v.freeDragons.length - ids.length
   const word = standingRead(s).word
-  const urgency = word === 'in danger' || word === 'patience nearly spent' ? 1.6 : 1
-  const accept = p * gain * urgency - (1 - p) * (fail + stake)
+  const pressed = word === 'in danger' || word === 'patience nearly spent'
+  const dragonValue = DRAGON_VALUE / (wing >= 3 ? 2 : 1)
+  const gain = renownIn(v.gain) + (v.asker ? 2 * b.figureWeight : 0)
+  const fail = e.renown + (v.asker ? 3 * b.figureWeight : 0)
+  const ground = ids.length * e.groundTurns * (others > 0 ? SPARED_TURN : IDLE_TURN)
+  const captains = ids.reduce((n, id) => n + e.captain * (OFFICER_VALUE + (heir(s, id) ? 0 : dragonValue)), 0)
+  const bodies = ground + captains + (rider ? e.rider * OFFICER_VALUE : 0) + e.dragon * dragonValue
+  const urgency = pressed ? 1.6 : 1
+  const accept = p * gain * urgency - (1 - p) * (fail + bodies)
   return accept > declineValue(s, b, v.declineCost)
+}
+
+function chooseRider(s: GameState, b: Bot, atStake: string, riders: GameState['officers']): string | null {
+  if (riders.length === 0) return null
+  if (b.name === 'random') return b.rand() < 0.5 ? pickOf(b, riders).id : null
+  const best = [...riders].sort((x, y) => y.record - x.record || y.skill - x.skill)[0].id
+  if (b.name === 'reckless' || atStake === 'wounds and time') return best
+  return b.name === 'steady' && listWithin(s, 10) ? best : null
 }
 
 function decideOrder(s: GameState, b: Bot, run: Run): void {
@@ -146,16 +214,9 @@ function decideOrder(s: GameState, b: Bot, run: Run): void {
   const bare = orderOdds(s, c.templateId, ids, null)
   run.offers[bare.word]++
   const woundsOnly = bare.atStake === 'wounds and time'
-  let rider: string | null = null
-  if (v.riders.length > 0) {
-    if (b.name === 'random') rider = b.rand() < 0.5 ? pickOf(b, v.riders).id : null
-    else if (woundsOnly || b.name === 'reckless') {
-      rider = [...v.riders].sort((x, y) => y.record - x.record || y.skill - x.skill)[0].id
-    } else if (bare.atStake === 'an officer’s life') {
-      rider = [...v.riders].sort((x, y) => x.record - y.record || x.skill - y.skill)[0].id
-    }
-  }
-  const p = orderOdds(s, c.templateId, ids, rider).success
+  const rider = chooseRider(s, b, bare.atStake, v.riders)
+  const odds = orderOdds(s, c.templateId, ids, rider)
+  const p = odds.success
   const take =
     b.name === 'sitter'
       ? false
@@ -169,9 +230,10 @@ function decideOrder(s: GameState, b: Bot, run: Run): void {
               ? v.asker
                 ? p >= 0.5
                 : p >= 0.85 && woundsOnly
-              : worthIt(s, b, p, bare.atStake, rider !== null)
+              : steadyTakes(s, b, ids, rider, p)
   if (take) {
     run.accepted++
+    run.taken[odds.word]++
     if (p < 0.65) run.longShots++
     return acceptOrder(s, ids, rider)
   }
@@ -275,7 +337,15 @@ export function runBot(name: BotName, seed: number, trace?: (line: string, s: Ga
     low: 0,
     lost: 0,
     bites: 0,
+    killed: 0,
+    dragonsLost: 0,
+    coin: 0,
+    priced: 0,
+    affordable: 0,
+    orderRenown: 0,
+    delivered: 0,
     offers: { slight: 0, fair: 0, grave: 0, desperate: 0 },
+    taken: { slight: 0, fair: 0, grave: 0, desperate: 0 },
   }
   while (s.phase !== 'ended' && s.turn <= TURN_CAP) {
     if (s.phase === 'result') {
@@ -284,9 +354,17 @@ export function runBot(name: BotName, seed: number, trace?: (line: string, s: Ga
         s,
       )
       continueTurn(s)
-      run.bites += s.reports
-        .flatMap((r) => r.changes)
-        .filter((c) => c.detail.startsWith('mending') || c.detail === 'killed' || c.detail === 'lost').length
+      const back = s.reports.flatMap((r) => r.changes)
+      run.bites += back.filter((c) => c.detail.startsWith('mending') || c.detail === 'killed' || c.detail === 'lost').length
+      run.killed += back.filter((c) => c.detail === 'killed').length
+      run.dragonsLost += back.filter((c) => c.detail === 'lost').length
+      for (const r of s.reports) {
+        const gained = r.changes.filter((c) => c.label === 'Renown').reduce((n, c) => n + num(c.detail), 0)
+        if (gained > 0) {
+          run.delivered++
+          run.orderRenown += gained
+        }
+      }
     } else if (s.phase === 'list') {
       const l = s.list!
       if (l.stage === 'player') listTurn(s, b)
@@ -296,7 +374,7 @@ export function runBot(name: BotName, seed: number, trace?: (line: string, s: Ga
         listAdvance(s)
       }
     } else if (s.current?.kind === 'event') {
-      chooseEvent(s, b)
+      chooseEvent(s, b, run)
     } else if (s.current?.kind === 'order') {
       decideOrder(s, b, run)
     } else if (s.current?.kind === 'putForward') {
@@ -313,9 +391,11 @@ export function runBot(name: BotName, seed: number, trace?: (line: string, s: Ga
   run.high = s.figures.filter((f) => f.tier >= (2 as Tier)).length
   run.low = s.figures.filter((f) => f.tier <= (-2 as Tier)).length
   run.lost = s.officers.filter((o) => o.status !== 'serving').length
+  run.coin = s.coin
   return run
 }
 
+const WORDS = ['slight', 'fair', 'grave', 'desperate']
 const pct = (n: number, d: number) => (d === 0 ? '  -' : `${Math.round((100 * n) / d)}%`.padStart(4))
 const avg = (xs: number[]) => (xs.length ? (xs.reduce((a, b) => a + b, 0) / xs.length).toFixed(1) : '-')
 const median = (xs: number[]) => {
@@ -326,6 +406,7 @@ const median = (xs: number[]) => {
 export function summarise(name: BotName, runs: Run[]): string[] {
   const n = runs.length
   const count = (e: Run['ending']) => runs.filter((r) => r.ending === e).length
+  const won = runs.filter((r) => r.ending === 'promoted')
   const lists = [1, 2, 3, 4].map((k) => {
     const reached = runs.filter((r) => k in r.eggsByList)
     const won = reached.filter((r) => r.eggsByList[k] !== null).length
@@ -337,7 +418,8 @@ export function summarise(name: BotName, runs: Run[]): string[] {
     `          eggs  ${lists.join('  ')}`,
     `          dragons at end ${dragons.join(' ')}  won by turn 20 ${pct(runs.filter((r) => r.ending === 'promoted' && r.turns <= 20).length, n)}  relieved before 20 ${pct(runs.filter((r) => r.ending === 'relieved' && r.turns < 20).length, n)}, 25 ${pct(runs.filter((r) => r.ending === 'relieved' && r.turns < 25).length, n)}`,
     `          orders accepted ${avg(runs.map((r) => r.accepted))} (under 65% ${avg(runs.map((r) => r.longShots))}) declined ${avg(runs.map((r) => r.declined))} caught short ${avg(runs.map((r) => r.caughtShort))}  figures at +2+ ${avg(runs.map((r) => r.high))} at -2- ${avg(runs.map((r) => r.low))}  officers lost ${avg(runs.map((r) => r.lost))}  bites ${avg(runs.map((r) => r.bites))}`,
-    `          offers ${['slight', 'fair', 'grave', 'desperate'].map((w) => `${w} ${avg(runs.map((r) => r.offers[w]))}`).join(' ')}`,
+    `          offers ${WORDS.map((w) => `${w} ${avg(runs.map((r) => r.offers[w]))}`).join(' ')}  taken ${WORDS.map((w) => `${w} ${avg(runs.map((r) => r.taken[w]))}`).join(' ')}`,
+    `          killed ${avg(runs.map((r) => r.killed))} dragons lost ${avg(runs.map((r) => r.dragonsLost))} (either in ${pct(runs.filter((r) => r.killed + r.dragonsLost > 0).length, n)})  delivered ${avg(runs.map((r) => r.delivered))} for ${avg(runs.map((r) => r.orderRenown))} renown (winners ${avg(won.map((r) => r.delivered))} for ${avg(won.map((r) => r.orderRenown))})  coin at end median ${median(runs.map((r) => r.coin))}  20-30 prices affordable ${pct(runs.reduce((x, r) => x + r.affordable, 0), runs.reduce((x, r) => x + r.priced, 0))}`,
   ]
 }
 

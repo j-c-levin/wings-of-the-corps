@@ -43,7 +43,7 @@ export interface Dragon {
 export type Slots = Record<string, string>
 
 export type Effect =
-  | { t: 'tier'; figure: string; by: number; hidden?: boolean }
+  | { t: 'tier'; figure: string; by: number; hidden?: boolean; memo?: string }
   | { t: 'serve'; figure: string }
   | { t: 'renown'; by: number }
   | { t: 'coin'; by: number }

@@ -18,6 +18,8 @@ export const staged = (
 export const tier = (figure: string, by: number, hidden = false): Effect =>
   hidden ? { t: 'tier', figure, by, hidden } : { t: 'tier', figure, by }
 export const earn = (figure: string): Effect => tier(figure, 1)
+export const slight = (figure: string, by: number, memo: string, hidden = false): Effect =>
+  hidden ? { t: 'tier', figure, by, hidden, memo } : { t: 'tier', figure, by, memo }
 
 type Part = Effect | ((s: GameState, slots: Slots) => Effect[])
 

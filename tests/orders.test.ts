@@ -10,8 +10,8 @@ import {
   RECORD_RIDER,
   SKILL_STEP,
   EVENT_GAP,
-  FAIL_RENOWN,
-  FAIL_SHARE,
+  FAIL_PART,
+  OFFICER_LOSS,
   LIST_REOPEN,
   LIST_TURNS,
   NO_MORE_LISTS,
@@ -200,17 +200,22 @@ describe('resolveReturns', () => {
     expect(dragon(loss, 'd1').mendingUntil).toBeGreaterThan(loss.turn)
   })
 
-  it('a failure costs more renown the more is expected, exactly as the order shows', () => {
+  it('a failure costs a part of what success would pay, rising with expectation, exactly as the order shows', () => {
+    let last = 0
     for (const expectation of [0, 12, 40]) {
+      const shown = setup(1, 't-hard')
+      shown.expectation = expectation
+      const view = orderView(shown)!
+      const pay = Number(view.gain[0].detail)
+      const cost = Math.max(1, Math.round(FAIL_PART * pay))
+      expect(view.failCost[0]).toEqual({ label: 'Renown', detail: `-${cost} if it fails`, tone: 'bad' })
+      expect(cost).toBeGreaterThanOrEqual(last)
+      last = cost
       const s = firstSeed('t-hard', (x) => x.reports[0].text === 'It went badly.', (x) => {
         x.renown = 100
         x.expectation = expectation
       })
-      const cost = FAIL_RENOWN[2] + Math.round(FAIL_SHARE * expectation)
       expect(s.renown).toBe(100 - cost)
-      const shown = setup(1, 't-hard')
-      shown.expectation = expectation
-      expect(orderView(shown)!.failCost[0]).toEqual({ label: 'Renown', detail: `-${cost} if it fails`, tone: 'bad' })
     }
   })
 
@@ -249,10 +254,45 @@ describe('resolveReturns', () => {
     expect(orderView(s)!.failCost.map((c) => c.label)).toEqual(['Renown', 'Sir Josiah Harcourt', 'The dragon'])
   })
 
-  it('a failure with officer stakes can kill the rider', () => {
-    const s = firstSeed('t-risky', (x) => officer(x, 'pell').status === 'dead', () => {}, 'pell')
+  it('a failure with officer stakes can kill the rider and spare the captain', () => {
+    const s = firstSeed(
+      't-risky',
+      (x) => officer(x, 'pell').status === 'dead' && officer(x, 'edmund').status === 'serving',
+      () => {},
+      'pell',
+    )
     expect(s.dragons).toHaveLength(1)
     expect(s.reports[0].changes.some((c) => c.label === 'Jem Pell' && c.tone === 'bad')).toBe(true)
+  })
+
+  it('puts every officer aboard at risk, the rider as well as the captain', () => {
+    let failures = 0
+    let riders = 0
+    let captains = 0
+    for (let seed = 1; seed <= 3000; seed++) {
+      const s = setup(seed, 't-risky')
+      acceptOrder(s, ['d1'], 'pell')
+      s.active[0].success = 0
+      s.turn = s.active[0].returnsOn
+      resolveReturns(s)
+      failures++
+      if (officer(s, 'pell').status === 'dead') riders++
+      if (officer(s, 'edmund').status === 'dead') captains++
+    }
+    expect(Math.abs(riders / failures - 1 / OFFICER_LOSS)).toBeLessThan(0.04)
+    expect(Math.abs(captains / failures - 1 / OFFICER_LOSS)).toBeLessThan(0.04)
+  })
+
+  it('kills no one on a failure where only wounds are at stake', () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const s = setup(seed, 't-hard')
+      acceptOrder(s, ['d1'], null)
+      s.active[0].success = 0
+      s.turn = s.active[0].returnsOn
+      resolveReturns(s)
+      expect(s.officers.every((o) => o.status === 'serving')).toBe(true)
+      expect(s.dragons).toHaveLength(1)
+    }
   })
 
   it('a dead captain loses the dragon', () => {
@@ -277,7 +317,7 @@ describe('dragon stakes', () => {
   it('a failure can lose the dragon, releasing holds and unseating the captain', () => {
     const s = firstSeed(
       't-lost',
-      (x) => x.dragons.length === 0,
+      (x) => x.dragons.length === 0 && officer(x, 'edmund').status === 'serving',
       (x) => {
         officer(x, 'marsh').heldForDragonId = 'd1'
       },
@@ -316,16 +356,17 @@ describe('dragon stakes', () => {
     expect(s.nextList.onTurn).toBe(30)
   })
 
-  it('a dragon is lost at about DRAGON_LOSS of failures', () => {
+  it('loses the dragon at about DRAGON_LOSS of failures, or with its captain', () => {
     let failures = 0
     let losses = 0
-    for (let seed = 1; seed <= 2000; seed++) {
+    for (let seed = 1; seed <= 3000; seed++) {
       const s = setup(seed, 't-lost')
       flyAndReturn(s)
       if (s.renown === 0) failures++
       if (s.dragons.length === 0) losses++
     }
-    expect(Math.abs(losses / failures - DRAGON_LOSS)).toBeLessThan(0.05)
+    const expected = 1 - (1 - 1 / OFFICER_LOSS) * (1 - 1 / DRAGON_LOSS)
+    expect(Math.abs(losses / failures - expected)).toBeLessThan(0.04)
   })
 })
 
@@ -373,13 +414,46 @@ describe('declineOrder', () => {
     expect(s.renown).toBe(10 - DECLINE_RENOWN[2])
     expect(s.phase).toBe('result')
     expect(s.result?.changes).toHaveLength(1)
+    expect(s.figures.every((f) => f.memory.length === 0)).toBe(true)
   })
 
-  it('declining a patron costs one tier', () => {
+  it('pays a refusal it cannot afford in renown with one step of an Admiralty figure’s regard, as the preview says', () => {
+    const s = setup(1, 't-lost')
+    s.renown = 0
+    figure(s, 'cray').tier = 1
+    const shown = orderView(s)!.declineCost
+    expect(shown).toEqual([{ label: 'Admiral Cray', detail: '+1 → 0', tone: 'bad' }])
+    declineOrder(s)
+    expect(s.renown).toBe(0)
+    expect(figure(s, 'cray').tier).toBe(0)
+    expect(figure(s, 'wetherby').tier).toBe(0)
+    expect(s.result?.changes).toEqual(shown)
+    expect(figure(s, 'cray').memory).toEqual(['you begged off Test t-lost'])
+  })
+
+  it('takes what renown there is and one step of regard, never more', () => {
+    const s = setup(1, 't-easy')
+    ORDERS['t-dear'] = { ...ORDERS['t-easy'], id: 't-dear', difficulty: 4 }
+    s.current = { kind: 'order', templateId: 't-dear', askerId: null }
+    DECLINE_RENOWN[3] += 2
+    try {
+      s.renown = 1
+      const shown = orderView(s)!.declineCost
+      expect(shown.map((c) => c.label)).toEqual(['Renown', 'Sir Anthony Wetherby'])
+      declineOrder(s)
+      expect(s.renown).toBe(0)
+      expect(s.figures.filter((f) => f.tier < 0).map((f) => f.id).sort()).toEqual(['fane', 'wetherby'])
+    } finally {
+      DECLINE_RENOWN[3] -= 2
+    }
+  })
+
+  it('declining a patron costs one tier, and they remember it as a thing you did', () => {
     const s = setup(1, 't-patron', PATRON_A_ID)
     declineOrder(s)
     expect(figure(s, PATRON_A_ID).tier).toBe(0)
     expect(s.renown).toBe(0)
+    expect(figure(s, PATRON_A_ID).memory).toEqual(['you would not fly Test t-patron for him'])
   })
 })
 

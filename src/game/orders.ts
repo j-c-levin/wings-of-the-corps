@@ -5,15 +5,15 @@ import {
   EARLY_HARD_WEIGHT,
   EVENT_GAP,
   HARD_FROM,
+  KIN_GRIEF,
   DRAGON_LOSS,
-  FAIL_RENOWN,
-  FAIL_SHARE,
+  FAIL_PART,
   NO_MORE_LISTS,
   ODDS_CEIL,
   ODDS_FLOOR,
   OFFER_WEIGHT,
   PAY_SHARE,
-  OFFICER_DEATH,
+  OFFICER_LOSS,
   ORDER_COIN,
   ORDER_RENOWN,
   POWER,
@@ -87,9 +87,12 @@ export function orderOdds(
   return { success, word: oddsWord(success), atStake: AT_STAKE[t.stakes] }
 }
 
-function failRenown(s: GameState, t: OrderTemplate): number {
-  return FAIL_RENOWN[t.difficulty - 1] + Math.round(FAIL_SHARE * Math.max(0, s.expectation))
+function failRenown(s: GameState, t: OrderTemplate, askerId: string | null): number {
+  return Math.max(1, Math.round(FAIL_PART * orderPay(s, t, askerId).renown))
 }
+
+export const titled = (title: string): string => title.replace(/^(The|A|An) /, (w) => w.toLowerCase())
+const objective = (f: Figure) => (f.gender === 'f' ? 'her' : 'him')
 
 const seenKey = (id: string) => `order:${id}`
 
@@ -155,10 +158,18 @@ function riders(s: GameState, t: OrderTemplate): Officer[] {
   )
 }
 
-function declineEffects(t: OrderTemplate, askerId: string | null): Effect[] {
-  return t.asker === 'patron' && askerId
-    ? [{ t: 'tier', figure: askerId, by: -1 }]
-    : [{ t: 'renown', by: -DECLINE_RENOWN[t.difficulty - 1] }]
+function admiraltyFriend(s: GameState): Figure | undefined {
+  return s.figures.filter((f) => f.role === 'admiralty').sort((a, b) => b.tier - a.tier)[0]
+}
+
+function declineEffects(s: GameState, t: OrderTemplate, askerId: string | null): Effect[] {
+  if (t.asker === 'patron' && askerId) return [{ t: 'tier', figure: askerId, by: -1 }]
+  const cost = DECLINE_RENOWN[t.difficulty - 1]
+  const paid = Math.min(cost, s.renown)
+  const effects: Effect[] = paid > 0 ? [{ t: 'renown', by: -paid }] : []
+  const friend = admiraltyFriend(s)
+  if (paid < cost && friend) effects.push({ t: 'tier', figure: friend.id, by: -1 })
+  return effects
 }
 
 const askerSlots = (askerId: string | null): Slots => (askerId ? { asker: askerId } : {})
@@ -175,7 +186,7 @@ export function orderPay(s: GameState, t: OrderTemplate, askerId: string | null)
 function payEffects(t: OrderTemplate, pay: Pay, askerId: string | null, captains: string[], rider: string | null): Effect[] {
   const effects: Effect[] = [
     { t: 'renown', by: pay.renown },
-    { t: 'coin', by: pay.coin },
+    ...(pay.coin > 0 ? [{ t: 'coin' as const, by: pay.coin }] : []),
     ...captains.map((id): Effect => ({ t: 'record', officer: id, by: RECORD_CAPTAIN })),
   ]
   if (t.notable && rider) effects.push({ t: 'record', officer: rider, by: RECORD_RIDER, deed: t.title })
@@ -191,26 +202,44 @@ function gainView(s: GameState, t: OrderTemplate, askerId: string | null): Chang
     { label: t.dragons > 1 ? 'Each captain' : 'Captain', detail: `record +${RECORD_CAPTAIN}`, tone: 'good' },
   ]
   if (t.notable) records.push({ label: 'Rider, if one goes', detail: `record +${RECORD_RIDER}, and the deed`, tone: 'good' })
-  const [renown, coin, ...regard] = plain
-  return [renown, coin, ...records, ...regard]
+  const lead = pay.coin > 0 ? 2 : 1
+  return [...plain.slice(0, lead), ...records, ...plain.slice(lead)]
 }
 
-const pct = (p: number) => `${Math.round(p * 100)}%`
+const oneIn = (n: number) => `(1 in ${n})`
+const heirFor = (s: GameState, dragonId: string) =>
+  s.officers.find((o) => o.status === 'serving' && o.heldForDragonId === dragonId)
+
+function captainFate(s: GameState): string {
+  const free = freeDragons(s)
+  const heirs = free.filter((d) => heirFor(s, d.id)).length
+  if (free.length > 0 && heirs === free.length) return 'the officer held beside the dragon takes it on'
+  return heirs === 0 ? 'the dragon is lost with them' : 'the dragon is lost with them, unless an officer is held for it'
+}
 
 function failView(s: GameState, t: OrderTemplate, askerId: string | null): Change[] {
   const [lo, hi] = WOUND_TURNS.map((n) => n + WOUND_EXTRA[t.difficulty - 1])
-  const changes: Change[] = [{ label: 'Renown', detail: `-${failRenown(s, t)} if it fails`, tone: 'bad' }]
+  const changes: Change[] = [{ label: 'Renown', detail: `-${failRenown(s, t, askerId)} if it fails`, tone: 'bad' }]
   if (askerId) changes.push({ label: figure(s, askerId).name, detail: '-1 if it fails', tone: 'bad' })
   changes.push({
     label: t.dragons > 1 ? 'Each dragon' : 'The dragon',
     detail: `grounded ${lo} to ${hi} turns if it fails`,
     tone: 'bad',
   })
-  if (t.stakes === 'officer') {
-    changes.push({ label: 'The rider, or else the captain', detail: `killed ${pct(OFFICER_DEATH)} of the time if it fails`, tone: 'bad' })
+  if (t.stakes !== 'wounds') {
+    changes.push(
+      { label: 'Each officer aboard', detail: `may be lost ${oneIn(OFFICER_LOSS)} if it fails`, tone: 'bad' },
+      { label: 'If a captain falls', detail: `${captainFate(s)} if it fails`, tone: 'bad' },
+    )
   }
   if (t.stakes === 'dragon') {
-    changes.push({ label: t.dragons > 1 ? 'One dragon' : 'The dragon', detail: `lost ${pct(DRAGON_LOSS)} of the time if it fails`, tone: 'bad' })
+    changes.push({ label: t.dragons > 1 ? 'One dragon' : 'The dragon', detail: `may be lost ${oneIn(DRAGON_LOSS)} if it fails`, tone: 'bad' })
+  }
+  if (t.stakes !== 'wounds') {
+    const exposed = [...freeDragons(s).map((d) => officer(s, d.captainId)), ...riders(s, t)]
+    for (const o of exposed.filter((x) => x.kinOf)) {
+      changes.push({ label: figure(s, o.kinOf!).name, detail: `-${KIN_GRIEF} if ${o.name} falls, if it fails`, tone: 'bad' })
+    }
   }
   return changes
 }
@@ -260,7 +289,7 @@ export function orderView(s: GameState): {
     title: fill(t.title, slots, s),
     body: fill(t.body, slots, s),
     asker: askerId ? figure(s, askerId) : null,
-    declineCost: previewEffects(s, declineEffects(t, askerId), slots),
+    declineCost: previewEffects(s, declineEffects(s, t, askerId), slots),
     failCost: failView(s, t, askerId),
     gain: gainView(s, t, askerId),
     choices: dragonOdds(s, t.id),
@@ -292,7 +321,7 @@ export function acceptOrder(s: GameState, dragonIds: string[], riderId: string |
     riderId,
     returnsOn,
     success: orderOdds(s, t.id, dragonIds, riderId).success,
-    failRenown: failRenown(s, t),
+    failRenown: failRenown(s, t, askerId),
     pay: orderPay(s, t, askerId),
   })
   if (t.asker === 'patron') s.flags[LAST_ERRAND] = s.turn
@@ -309,8 +338,12 @@ export function acceptOrder(s: GameState, dragonIds: string[], riderId: string |
 export function declineOrder(s: GameState): void {
   const { t, askerId } = offered(s)
   const slots = askerSlots(askerId)
-  const changes = applyEffects(s, declineEffects(t, askerId), slots)
-  if (askerId) remember(s, askerId, `Refused: ${fill(t.title, slots, s)}`)
+  const before = new Map(s.figures.map((f) => [f.id, f.tier]))
+  const changes = applyEffects(s, declineEffects(s, t, askerId), slots)
+  const title = titled(fill(t.title, slots, s))
+  for (const f of s.figures.filter((x) => x.tier < before.get(x.id)!)) {
+    remember(s, f.id, askerId ? `you would not fly ${title} for ${objective(f)}` : `you begged off ${title}`)
+  }
   s.result = {
     title: fill(t.title, slots, s),
     text: askerId ? fill('{asker} will remember that you could not oblige.', slots, s) : 'The Admiralty notes your refusal.',
@@ -320,11 +353,15 @@ export function declineOrder(s: GameState): void {
   s.phase = 'result'
 }
 
-function killOfficer(s: GameState, o: Officer, changes: Change[], lines: string[]): void {
+function killOfficer(s: GameState, o: Officer, changes: Change[], lines: string[], title: string): void {
   o.status = 'dead'
   o.heldForDragonId = null
   changes.push({ label: o.name, detail: 'killed', tone: 'bad' })
   lines.push(`${o.name} did not come home.`)
+  if (o.kinOf) {
+    changes.push(...applyEffects(s, [{ t: 'tier', figure: o.kinOf, by: -KIN_GRIEF }], {}))
+    remember(s, o.kinOf, `you lost ${o.name} on ${titled(title)}`)
+  }
   for (const d of s.dragons.filter((x) => x.captainId === o.id)) {
     const heir = s.officers.find((x) => x.status === 'serving' && x.heldForDragonId === d.id)
     if (heir) {
@@ -373,16 +410,21 @@ function resolveOne(s: GameState, a: ActiveOrder): void {
     const captains = sent.map((id) => dragon(s, id).captainId)
     changes.push(...applyEffects(s, payEffects(t, pay, patron?.id ?? null, captains, rider), slots))
   } else {
-    changes.push(...applyEffects(s, [{ t: 'renown', by: -(a.failRenown ?? failRenown(s, t)) }], slots))
+    changes.push(...applyEffects(s, [{ t: 'renown', by: -(a.failRenown ?? failRenown(s, t, a.askerId)) }], slots))
     if (patron) {
       changes.push(...applyEffects(s, [{ t: 'tier', figure: patron.id, by: -1 }], slots))
-      remember(s, patron.id, `Let down: ${fill(t.title, slots, s)}`)
+      remember(s, patron.id, `you let ${objective(patron)} down over ${titled(fill(t.title, slots, s))}`)
     }
-    if (t.stakes === 'officer' && sent.length > 0 && chance(s, OFFICER_DEATH)) {
-      killOfficer(s, officer(s, rider ?? dragon(s, sent[0]).captainId), changes, lines)
+    if (t.stakes !== 'wounds') {
+      const aboard = [...sent.map((id) => dragon(s, id).captainId), ...(rider ? [rider] : [])]
+      for (const id of aboard) {
+        const o = officer(s, id)
+        if (o.status === 'serving' && chance(s, 1 / OFFICER_LOSS)) killOfficer(s, o, changes, lines, fill(t.title, slots, s))
+      }
     }
-    if (t.stakes === 'dragon' && sent.length > 0 && chance(s, DRAGON_LOSS)) {
-      loseDragon(s, dragon(s, pick(s, sent)), changes, lines)
+    const left = sent.filter((x) => s.dragons.some((d) => d.id === x))
+    if (t.stakes === 'dragon' && left.length > 0 && chance(s, 1 / DRAGON_LOSS)) {
+      loseDragon(s, dragon(s, pick(s, left)), changes, lines)
     }
     for (const id of sent.filter((x) => s.dragons.some((d) => d.id === x))) {
       const turns = int(s, WOUND_TURNS[0], WOUND_TURNS[1]) + WOUND_EXTRA[t.difficulty - 1]

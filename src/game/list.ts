@@ -134,15 +134,15 @@ function randomField(s: GameState, number: number): Candidate[] {
   }))
 }
 
-const article = (title: string) => title.replace(/^(The|A|An) /, (w) => w.toLowerCase())
+const isGrievance = (line: string): boolean => line.startsWith('you ')
 
 function remark(s: GameState, l: ListState, f: Figure, cand: Candidate): string {
   const said = new Set([...l.moves, ...l.pending].map((m) => m.text))
   const render = (t: string) => t.replaceAll('{who}', f.name).replaceAll('{cand}', cand.name)
-  const grievances = [...f.memory].reverse().flatMap((line) => {
-    const prefix = Object.keys(GRIEVANCE).find((p) => line.startsWith(p))
-    return prefix ? GRIEVANCE[prefix].map((t) => render(t.replaceAll('{what}', article(line.slice(prefix.length))))) : []
-  })
+  const grievances = [...f.memory]
+    .reverse()
+    .filter(isGrievance)
+    .flatMap((line) => GRIEVANCE.map((t) => render(t.replaceAll('{what}', line))))
   const named = grievances.filter((t) => !said.has(t))
   if (named.length) return named[0]
   const kin = officer(s, cand.id).kinOf !== null
@@ -384,7 +384,7 @@ export function listCall(s: GameState, figureId: string): void {
     detail: o.after !== before ? `${signed(before)} → ${signed(o.after)}` : o.strained && !wasStrained ? 'strained' : 'called, at no cost',
     tone: o.after !== before || (o.strained && !wasStrained) ? 'bad' : 'neutral',
   })
-  f.memory.push(`Spoke for ${you.name} at list ${l.number}`)
+  f.memory.push(`spoke for ${you.name} at list ${l.number}`)
   applyMove(l, { round: l.round, who: f.name, text: voice(s, l, 'call', f.name, you.name), candidateId: you.id, delta: o.lift })
   endRound(s, l)
 }

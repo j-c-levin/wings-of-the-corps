@@ -1,11 +1,11 @@
-import { EVENT_GAP, EXTREME_WEIGHT, ORDER_SHARE, QUIET_COST } from './balance'
+import { EVENT_GAP, EXTREME_WEIGHT, ORDER_SHARE, QUIET_COST, SOUND_POWER } from './balance'
 import { ALL_EVENTS } from './content/events'
 import { OPENING_ID, SPONSORSHIP } from './content/events/opening'
 import { applyEffects, fill, previewEffects } from './effects'
-import { leastRecent, offerOrder } from './orders'
+import { leastRecent, offerOrder, titled } from './orders'
 import { chance, next, pick } from './rng'
 import { Unresolvable, figure, freeDragons, officer, remember } from './state'
-import type { Change, Effect, EventTemplate, GameState, OptionTemplate, Slots, Tier } from './types'
+import type { Change, Effect, EventTemplate, Figure, GameState, OptionTemplate, Slots, Tier } from './types'
 
 export { OPENING_ID }
 export const QUIET_ID = 'quiet'
@@ -101,8 +101,13 @@ function drawEvent(s: GameState): boolean {
   return false
 }
 
+export function orderShare(s: GameState): number {
+  const sound = s.dragons.filter((d) => (d.mendingUntil ?? 0) <= s.turn).length
+  return s.dragons.length ? ORDER_SHARE * (sound / s.dragons.length) ** SOUND_POWER : 0
+}
+
 export function pickNext(s: GameState): void {
-  const wantOrder = freeDragons(s).length > 0 && chance(s, ORDER_SHARE)
+  const wantOrder = freeDragons(s).length > 0 && chance(s, orderShare(s))
   if (wantOrder && offerOrder(s)) return
   if (drawEvent(s)) return
   if (offerOrder(s)) return
@@ -199,6 +204,24 @@ export function currentView(
   }
 }
 
+function slightPhrase(
+  s: GameState,
+  f: Figure,
+  effects: Effect[],
+  slots: Slots,
+  title: string,
+  before: Map<string, number>,
+): string {
+  const memo = effects.find(
+    (e) => e.t === 'tier' && e.by < 0 && e.memo && (slots[e.figure] ?? e.figure) === f.id,
+  )
+  if (memo?.t === 'tier' && memo.memo) return fill(memo.memo, slots, s)
+  const them = f.gender === 'f' ? 'her' : 'him'
+  const favoured = s.figures.find((x) => x.tier > before.get(x.id)!)
+  if (favoured) return `you favoured ${favoured.name} over ${them}`
+  return `you crossed ${them} in the matter of ${titled(title)}`
+}
+
 export function choose(s: GameState, optionId: string): void {
   const c = s.current
   if (s.phase !== 'event' || c?.kind !== 'event') throw new Error('no event is waiting')
@@ -208,12 +231,10 @@ export function choose(s: GameState, optionId: string): void {
   const { available, reason } = optionAvailability(s, o, c.slots)
   if (!available) throw new Error(reason ?? 'option unavailable')
   const before = new Map(s.figures.map((f) => [f.id, f.tier]))
-  const changes = [
-    ...applyEffects(s, effectsOf(s, o, c.slots), c.slots),
-    ...sponsorChanges(s, t.id, o.id, true),
-  ]
+  const effects = effectsOf(s, o, c.slots)
+  const changes = [...applyEffects(s, effects, c.slots), ...sponsorChanges(s, t.id, o.id, true)]
   const title = fill(t.title, c.slots, s)
-  for (const f of s.figures) if (f.tier < before.get(f.id)!) remember(s, f.id, `Slighted: ${title}`)
+  for (const f of s.figures) if (f.tier < before.get(f.id)!) remember(s, f.id, slightPhrase(s, f, effects, c.slots, title, before))
   s.result = { title, text: fill(o.result, c.slots, s), changes }
   s.current = null
   s.phase = 'result'

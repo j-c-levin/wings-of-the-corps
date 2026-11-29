@@ -18,6 +18,7 @@ import {
   record,
   renown,
   staged,
+  slight,
   tier,
   warm,
 } from './helpers'
@@ -95,21 +96,21 @@ const pikeLearns: EventTemplate = {
     {
       id: 'own',
       label: 'Own it, and ask his pardon',
-      effects: [tier('pike', -1), renown(-1)],
+      effects: [slight('pike', -1, 'you sold his packets to Kent'), renown(-1)],
       result:
         'You write that it was done for money and ought not to have been. {pike} replies in one line that he is obliged to you for the truth. He sends no more packets, and the story travels.',
     },
     {
       id: 'clerk',
       label: 'Blame a careless clerk',
-      effects: [tier('pike', -2)],
+      effects: [slight('pike', -2, 'you sold his packets to Kent and blamed a clerk')],
       result:
         '{pike} has the covering note, in your hand, with the price upon it. He does not reply. In the north your name is now mentioned occasionally, which from that wing is no compliment.',
     },
     {
       id: 'thief',
       label: 'Say that {fane} had them stolen',
-      effects: [tier('pike', -1), tier('fane', -1)],
+      effects: [slight('pike', -1, 'you sold his packets to Kent'), slight('fane', -1, 'you called him a thief to {pike}')],
       result:
         '{pike} half believes it. {fane}, who paid good money and is now called a thief for his pains, believes nothing of the kind.',
     },
@@ -539,14 +540,14 @@ const pledgeBroken: EventTemplate = {
     {
       id: 'own',
       label: 'Own the fault',
-      effects: [tier('cray', -1), renown(-2), flag('pledge', 0)],
+      effects: [slight('cray', -1, 'you broke your word on his paper'), renown(-2), flag('pledge', 0)],
       result:
         'You say that you signed and that you broke it. {cray} strikes your name off the paper with one stroke and says that he prefers a plain sinner to a clever one, though not by much.',
     },
     {
       id: 'friends',
       label: 'Say a covert cannot live without friends',
-      effects: [tier('cray', -2), flag('pledge', 0)],
+      effects: [slight('cray', -2, 'you broke your word on his paper, and argued for it'), flag('pledge', 0)],
       result:
         '{cray} hears the whole argument and then asks why, in that case, you signed. There is no good answer, and he does not wait for a bad one.',
     },

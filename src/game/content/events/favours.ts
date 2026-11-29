@@ -18,6 +18,7 @@ import {
   renown,
   sound,
   staged,
+  slight,
   tier,
   tierOf,
   unpromised,
@@ -243,21 +244,21 @@ const insurance: EventTemplate = {
     {
       id: 'sign',
       label: 'Sign the certificate',
-      effects: fx(warm('harcourt'), coin(20), tier('wexford', -1)),
+      effects: fx(warm('harcourt'), coin(20), slight('wexford', -1, 'you signed {harcourt}’s false certificate against her bank')),
       result:
         '{harcourt} is grateful to the extent of twenty guineas and a haunch of venison. The Prudence comes into Falmouth nine days later with a sprung mast, and {wexford}, who has by then paid out, knows whose name is on the paper.',
     },
     {
       id: 'refuse',
       label: 'Refuse to sign',
-      effects: [tier('harcourt', -1)],
+      effects: [slight('harcourt', -1, 'you would not sign his certificate')],
       result:
         'You tell him that a dragon cannot have seen what it was not there to see. {harcourt} says that he had thought you understood how business was done, and then, recollecting himself, that he meant no offence.',
     },
     {
       id: 'warn',
       label: 'Warn {wexford}',
-      effects: [earn('wexford'), tier('harcourt', -2)],
+      effects: [earn('wexford'), slight('harcourt', -2, 'you warned {wexford} about his certificate')],
       result:
         '{wexford} thanks you and stops the claim that afternoon. {harcourt} learns why within the day, the City being a small village. He has been snubbed by countesses and borne it, but he was not prepared to be informed upon by a friend.',
     },
@@ -389,21 +390,21 @@ const figures: EventTemplate = {
     {
       id: 'give',
       label: 'Give him the figures',
-      effects: fx(warm('barham'), tier('cray', -1)),
+      effects: fx(warm('barham'), slight('cray', -1, 'you gave {barham} the patrol figures')),
       result:
         '{barham} reads your figures to a full House, and very well they sound. {cray} knows of only one covert that keeps its logs so exactly, and has asked for yours to be sent up.',
     },
     {
       id: 'blunt',
       label: 'Give him figures with the sting drawn',
-      effects: [tier('barham', -1)],
+      effects: [slight('barham', -1, 'you sent him into the House with a blunted sword')],
       result:
         'The speech is all thunder and no lightning, and falls flat. {cray} never learns how near it came. {barham} can count as well as any man, and knows which of his friends sent him into the House with a blunted sword.',
     },
     {
       id: 'inform',
       label: 'Take the request to {cray}',
-      effects: [earn('cray'), tier('barham', -2)],
+      effects: [earn('cray'), slight('barham', -2, 'you took his request to {cray}')],
       result:
         '{cray} has an answer ready before the speech is made, and the attack is laughed out of the House. {barham} is not long in finding out who armed the Admiralty, and he does not forgive being made ridiculous by his own aviator.',
     },
@@ -423,21 +424,21 @@ const earlyNews: EventTemplate = {
     {
       id: 'write',
       label: 'Write to her first',
-      effects: fx(warm('wexford'), coin(15), tier('wetherby', -1)),
+      effects: fx(warm('wexford'), coin(15), slight('wetherby', -1, 'you sent {wexford} the convoy news before the Gazette had it')),
       result:
         '{wexford} buys before noon and sells on Thursday, and fifteen guineas come to you described as a commission. {wetherby} cannot prove how the City knew, but he has made a list of who could have told it, and it is a short list.',
     },
     {
       id: 'gazette',
       label: 'Write when the Gazette does',
-      effects: [tier('wexford', -1)],
+      effects: [slight('wexford', -1, 'you sent her the convoy news with the Gazette')],
       result:
         '{wexford} receives your news along with everybody else’s, and thanks you for the thought. She has always known her friends by the hour at which they write, she adds, and now she knows it of you.',
     },
     {
       id: 'minute',
       label: 'Minute the suggestion to {wetherby}',
-      effects: fx(warm('wetherby'), tier('wexford', -2)),
+      effects: fx(warm('wetherby'), slight('wexford', -2, 'you minuted her suggestion to {wetherby}')),
       result:
         '{wetherby} commends your sense of what is regular. {wexford} learns that her tea-table has been made the subject of an Admiralty minute, and that the informant drank her tea. She closes her door to you as she would close an account.',
     },
@@ -543,14 +544,14 @@ const faneInAFix: EventTemplate = {
       id: 'lend',
       label: 'Lend the dragon',
       needs: { freeDragon: true },
-      effects: fx(warm('fane'), tier('pike', -1, true)),
+      effects: fx(warm('fane'), slight('pike', -1, 'you ran errands for Kent', true)),
       result:
         'The report is in by eleven, and {fane} tells everyone that you are the best of neighbours. {pike} hears that your covert is running errands for Kent, and draws his own conclusion.',
     },
     {
       id: 'regret',
       label: 'Regret that the dragon is wanted',
-      effects: [tier('fane', -1)],
+      effects: [slight('fane', -1, 'you would not lend him a dragon for a morning')],
       result:
         'The report is late, and it is remarked upon. {fane} has told the Admiralty that he applied to a brother officer for help and was refused.',
     },
@@ -558,7 +559,7 @@ const faneInAFix: EventTemplate = {
       id: 'expose',
       label: 'Lend it, and see that it is known',
       needs: { freeDragon: true },
-      effects: [renown(2), tier('fane', -2)],
+      effects: [renown(2), slight('fane', -2, 'you saved him and made a show of him in the same morning')],
       result: 
         'The report arrives on time with your dragon’s name in the gate-book, and you see to it that the gate-book is read aloud. {fane} is saved and made a show of in the same morning. A plain refusal he might have forgiven.',
     },
