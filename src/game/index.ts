@@ -1,3 +1,4 @@
+export { BREED_NAMES } from './content/cast'
 export { choose, currentView } from './events'
 export type { OptionView } from './events'
 export {

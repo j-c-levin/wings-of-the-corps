@@ -159,11 +159,12 @@ export interface OptionView {
 
 export function currentView(
   s: GameState,
-): { title: string; body: string; options: OptionView[] } | null {
+): { category: EventTemplate['category']; title: string; body: string; options: OptionView[] } | null {
   const c = s.current
   if (c?.kind !== 'event') return null
   const t = template(c.templateId)
   return {
+    category: t.category,
     title: fill(t.title, c.slots, s),
     body: fill(t.body, c.slots, s),
     options: t.options.map((o) => {

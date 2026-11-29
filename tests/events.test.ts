@@ -84,6 +84,7 @@ describe('currentView and choose', () => {
   it('fills text and marks an option unavailable with its reason', () => {
     const v = currentView(at('t-dinner'))!
     expect(v.title).toBe('A dinner at Lord Barham’s')
+    expect(v.category).toBe(EVENTS['t-dinner'].category)
     expect(v.body).toBe('Lord Barham has asked you to dine.')
     expect(v.options[0]).toMatchObject({ id: 'lavish', available: false })
     expect(v.options[0].reason).toMatch(/20/)

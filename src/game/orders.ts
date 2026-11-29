@@ -129,6 +129,7 @@ export function orderView(s: GameState): {
   declineCost: Change[]
   failCost: Change[]
   dragons: 1 | 2
+  returnsOn: number
   notable: boolean
   freeDragons: Dragon[]
   riders: Officer[]
@@ -147,6 +148,7 @@ export function orderView(s: GameState): {
       ...(askerId ? [{ label: figure(s, askerId).name, detail: '-1 if it fails', tone: 'bad' as const }] : []),
     ],
     dragons: t.dragons,
+    returnsOn: s.turn + t.awayTurns,
     notable: t.notable,
     freeDragons: freeDragons(s),
     riders: riders(s, t),

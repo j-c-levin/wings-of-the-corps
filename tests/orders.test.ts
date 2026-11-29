@@ -147,6 +147,13 @@ describe('acceptOrder', () => {
     expect(s.current).toBeNull()
   })
 
+  it('the view says when the dragons would be back, as accepting then sets it', () => {
+    const s = setup(1, 't-easy')
+    const shown = orderView(s)!.returnsOn
+    acceptOrder(s, ['d1'], null)
+    expect(dragon(s, 'd1').awayUntil).toBe(shown)
+  })
+
   it('throws when no dragon is free, and the view says so', () => {
     const s = setup(1, 't-easy')
     dragon(s, 'd1').mendingUntil = 9
