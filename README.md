@@ -1,85 +1,88 @@
 # Wings of the Corps
 
-A phone-first, text-only web prototype. You command a covert of the Aerial Corps —
-Temeraire-inspired, dragons and their bonded captains — building a wing of two
-or three beasts out of nothing while the drumbeat of an approaching war gets
-louder. One run is a slow burn from a threadbare clearing and a borrowed egg
-to the finale muster before the invasion.
+A casual, turn-based game for a phone, set in the Aerial Corps of Naomi Novik's Temeraire novels. You command a small covert: one berth, a few officers and, at first, no dragon. You take the Admiralty's orders, keep powerful people on your side, win eggs at the list, and try to make your name before you are relieved of command. Nothing runs on a clock; every decision waits for you.
 
-Svelte 5 + TypeScript + Vite. Fully static, client-side only; saves live in
-localStorage.
+One mission is 30 to 40 turns and about twenty minutes. It is played in the browser and saved on the device after every decision.
+
+## How to play
+
+- Each turn brings one card: an event, an order, or a list. Answer it, read what came of it, and the next arrives.
+- **Renown** is the goal. Reach 45 and the Admiralty gives you a larger covert. What is expected of you rises as you succeed; stay below it and you are relieved.
+- **Orders** earn renown. The card shows the odds, what success pays, and what failure costs: a little renown, the dragon grounded for some turns, and on hard orders a chance of losing each officer aboard or the dragon itself. A captain who dies takes the dragon too, unless an officer is held beside it.
+- Saying no is never free. Refusing the Admiralty costs renown; refusing a patron costs their regard.
+- **People** stand with you from +3 to -3, always visible in "The people". Their standing says exactly what they will do.
+- **The list** is where eggs are allotted. Put forward an officer, then spend standing, renown or coin to lift them over three rounds. If an egg is left when their turn comes, it hatches and the wing grows.
+- The mission ends in promotion, in being relieved, or with no dragon left.
+
+`?seed=31` in the address starts a particular mission. The title page changes the look of the desk (three themes).
 
 ## Commands
 
-| Command | What it does |
+```
+npm install
+npm run dev          # play at http://localhost:5173
+npm test             # the rules
+npm run check        # svelte-check and tsc
+npm run build        # static site in dist/
+npm run sim -- 500   # play 500 missions with each bot and print the table
+```
+
+`npm run sim -- 500 1001` runs the hold-out seeds (1001 to 1500).
+
+## Layout
+
+```
+src/game/           the rules: a pure, seeded core with no DOM
+  balance.ts        every number
+  state.ts          the mission state, standing, endings
+  turn.ts           newMission, continueTurn, putForward
+  events.ts         picking and resolving events
+  orders.ts         offering, odds, accepting, resolving orders
+  list.ts           the list scene, calls and what each figure will do
+  effects.ts        applying an effect and previewing it
+  index.ts          what the screens may import
+src/game/content/   writing and data: cast, events, orders, the room's remarks
+src/ui/             Svelte 5 screens; store.svelte.ts holds the state and the save
+scripts/simulate.ts the bots and the table they print
+tests/              vitest, rules only
+docs/screens/       current screenshots of every screen
+```
+
+## Rules to keep
+
+- The core is pure and seeded. Nothing in `src/game` touches the DOM, the clock or `Math.random`.
+- The state is plain JSON. It is saved and reloaded as it is; when its meaning changes, raise `VERSION` in `balance.ts` and old saves are discarded.
+- Every number lives in `balance.ts`.
+- Anything shown to the player comes from the function that resolves it. Odds come from `orderOdds`, costs from `orderView`, a figure's behaviour at a list from `figureRead` and `callPreview`. The screens word and arrange; they do not calculate.
+- No real time. Nothing happens unless the player decides something.
+- Nobody you call on at a list acts by chance. Each does what their standing says, at the cost shown.
+- After any change to `balance.ts` or the rules, run `npm run sim -- 500` and the hold-out, and keep these bands:
+
+| Band | Target |
 |---|---|
-| `npm run dev` | Dev server (append `?seed=1&speed=20` for a deterministic, fast-forwarded run — `speed` scales the wall-clock tick interval, independent of the in-game play-speed buttons) |
-| `npm test` | Vitest suite over the simulation core |
-| `npm run build` | Production build to `dist/` |
-| `npm run check` | svelte-check + tsc over the app and scripts |
-| `npm run sim -- 300` | Headless balance harness: a bot plays N seeded runs through the public sim surface and prints win rate, loss breakdown, opening-choice win rates, finale timing, and auction outcomes |
+| steady wins | 40 to 60% |
+| reckless wins | under 35%, clearly below steady |
+| timid wins | under 30% |
+| random wins | under 12% |
+| sitter wins | 0% |
+| courtier | below steady overall, ahead at lists |
+| first list | 100% |
+| steady wins an egg at list 2 / list 3 | 35 to 60% / 60 to 85% |
+| steady median turns / winners' median | 28 to 38 / 30 to 38 |
+| longest mission | 80 turns or fewer |
+| steady relieved before turn 20 | under 6% |
+| `ORDER_SHARE` | at most 0.5 |
+| steady takes fair-or-worse orders | at least 1.5 a mission |
+| steady takes grave orders | at least 0.4 a mission |
+| steady bites (a failure that grounds, kills or loses) | at least 1.0 a mission |
+| steady loses an officer or dragon | at least 25% of missions |
+| reckless loses an officer or dragon | most missions |
+| wins by turn 20 | near zero |
+| delivered orders in a win | 8 to 12 |
+| steady median purse at the end | under 20 |
+| 20 to 30 coin prices affordable | about half the time |
 
-## Architecture
+## Further reading
 
-- `src/sim/` — the whole game as a pure, deterministic state machine. No DOM,
-  no Svelte, no `Math.random()`/`Date.now()`; all randomness flows through a
-  seeded serializable RNG carried in `state.rngState`. Same seed, same player
-  actions, same run, every time. `newRun(seed)` builds the starting state;
-  `tick(state)` advances one tick (`TICKS_PER_DAY` ticks per day); player
-  verbs live in `actions.ts` (accept/decline a mission, buy feed, spend
-  patron goodwill, answer a decision card, claim an auction egg, …); every
-  tuning number lives in `balance.ts`. `auction.ts` is the hatching-auction
-  state machine that every dragon arrives through; `missions.ts` generates
-  and resolves dispatches; `patrons.ts` and `cards.ts` drive the
-  relationship/decision-card economy; `war.ts` runs the background heat
-  clock and the authored finale.
-- `src/ui/` — a thin Svelte 5 layer. Renders state, calls sim actions,
-  computes no game logic of its own. `store.svelte.ts` drives the tick loop,
-  auto-pauses on notable moments (a card appears, an auction opens, a
-  mission returns), and persists to `localStorage` after every action.
-- `src/sim/projection.ts` — the dispatch forecast (`successChance`,
-  `riskLabel`, `dragonPower`). It is read by both the missions board (to show
-  odds before you commit) and the mission resolver (to decide the outcome) —
-  the same function, not two copies that could drift apart.
-- `scripts/simulate.ts` — the balance harness bot (test tooling, not game
-  code). Plays entirely through the public sim surface — `newRun`/`tick`/
-  `actions.ts` — with a simple competent policy, never touching state
-  directly.
-
-Design docs: `docs/superpowers/specs/` (the game spec) and
-`docs/superpowers/plans/` (the implementation plan it was built from).
-
-### Invariants (do not break)
-
-1. **Sim purity, determinism, and serializability.** `src/sim/` has no DOM
-   access and no non-seeded randomness; every run is `newRun(seed)` +
-   a sequence of `tick`/action calls, fully reproducible. `GameState` stays
-   JSON-serializable (no classes, `Map`s, or functions on it) — it is written
-   to `localStorage` verbatim after every action. Bump `SCHEMA_VERSION` in
-   `balance.ts` on any shape change (old saves are discarded by design, not
-   migrated).
-2. **Forecast honesty:** `projection.ts`'s `successChance` is the single
-   source of truth for a dragon's odds on a mission. The missions board reads
-   it to show a percentage before you dispatch; `missions.ts`'s resolver
-   reads the *same* function to decide the roll. They must never be two
-   independently-tuned copies — a displayed 83% that isn't really 83% is a
-   broken promise to the player.
-3. **Every tuning constant lives in `balance.ts`.** No magic numbers in
-   `src/sim/` or `scripts/simulate.ts` — a literal price, chance, or
-   threshold buried in logic is a number nobody will find when it's time to
-   retune.
-4. **UI buttons are disabled/hidden for every throw path of the action they
-   call.** Sim actions throw on invalid input (insufficient coin, no live
-   auction, wrong turn to claim, …) and the UI has no try/catch — an
-   `Accept`/`Claim`/`Buy` button must never be clickable in a state where the
-   underlying action would throw.
-5. **Scripted-auction guarantee:** the first (FTUE) hatching auction can
-   neither be lost nor won early on a better egg than the promised one — see
-   the design-ruling comment at the top of `src/sim/auction.ts`. Any change
-   to the auction state machine must re-verify this against
-   `tests/auction.test.ts`'s FTUE-guarantee suite, including the early-spend
-   case.
-6. **Re-run `npm run sim -- 300` after any balance or auction-maths change**
-   and confirm it stays in band: overall win rate 40–70%, every opening's win
-   rate ≥25%, median finale-start day in the 300–380 window, and a timeout
-   rate under 5%.
+- `docs/superpowers/specs/2026-11-28-turn-based-redesign-design.md`: what the game is meant to be.
+- `docs/reference/temeraire-game-design-doc.md`: the owner's design document for the world and its systems.
