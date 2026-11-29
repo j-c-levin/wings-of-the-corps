@@ -118,6 +118,8 @@ export interface ActiveOrder {
   dragonIds: string[]
   riderId: string | null
   returnsOn: number
+  success?: number
+  failRenown?: number
 }
 
 export type Current =

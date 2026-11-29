@@ -24,7 +24,7 @@ import {
 } from '../src/game/index'
 import type { Breed, Change, Dragon, Ending, GameState, OptionView, Tier } from '../src/game/index'
 
-export const BOTS = ['steady', 'reckless', 'timid', 'random', 'courtier'] as const
+export const BOTS = ['steady', 'reckless', 'timid', 'random', 'courtier', 'sitter'] as const
 export type BotName = (typeof BOTS)[number]
 
 export interface Run {
@@ -97,7 +97,10 @@ function changeValue(s: GameState, b: Bot, c: Change): number {
 function chooseEvent(s: GameState, b: Bot): void {
   const options = currentView(s)!.options.filter((o) => o.available)
   if (b.name === 'random') return choose(s, pickOf(b, options).id)
-  const score = (o: OptionView) => o.changes.reduce((n, c) => n + changeValue(s, b, c), 0)
+  const renownOf = (o: OptionView) =>
+    o.changes.filter((c) => c.label === 'Renown').reduce((n, c) => n + Number(c.detail), 0)
+  const value = (o: OptionView) => o.changes.reduce((n, c) => n + changeValue(s, b, c), 0)
+  const score = (o: OptionView) => (b.name === 'sitter' ? renownOf(o) * 100 + value(o) : value(o))
   const best = options.reduce((x, y) => (score(y) > score(x) ? y : x))
   choose(s, best.id)
 }
@@ -130,7 +133,9 @@ function decideOrder(s: GameState, b: Bot, run: Run): void {
   }
   const p = orderOdds(s, c.templateId, ids, rider).success
   const take =
-    b.name === 'reckless'
+    b.name === 'sitter'
+      ? false
+      : b.name === 'reckless'
       ? true
       : b.name === 'timid'
         ? p >= 0.85
@@ -167,30 +172,38 @@ function play(s: GameState, m: Move): void {
   else listHold(s)
 }
 
-function gainsEgg(s: GameState, m: Move): boolean {
-  const t = structuredClone(s)
-  play(t, m)
-  const l = t.list!
-  return l.stage === 'claim' || l.won !== null
+interface Priced {
+  move: Move
+  lift: number
+  cost: number
 }
 
-function listMoves(s: GameState): { free: Move[]; fresh: Move[]; spent: Move[] } {
-  const free: Move[] = []
-  const fresh: Move[] = []
-  const spent: Move[] = []
-  const figures = [...s.figures].sort((a, b) => b.tier - a.tier)
-  for (const f of figures) {
+function listMoves(s: GameState): Priced[] {
+  const moves: Priced[] = []
+  for (const f of s.figures) {
     const p = callPreview(s, f.id)
     if (!p.available) continue
-    const m: Move = { kind: 'call', id: f.id }
-    if (p.after !== f.tier) spent.push(m)
-    else if (f.tier === 1 && !/kin/.test(p.note)) fresh.push(m)
-    else free.push(m)
+    const cost = p.after !== f.tier ? 3 : f.tier === 1 && !/kin/.test(p.note) ? 1 : 0
+    moves.push({ move: { kind: 'call', id: f.id }, lift: p.lift, cost })
   }
-  if (speakPreview(s).available) spent.push({ kind: 'speak' })
-  if (giftPreview(s).available) fresh.unshift({ kind: 'gift' })
-  return { free, fresh, spent }
+  const gift = giftPreview(s)
+  if (gift.available) moves.push({ move: { kind: 'gift' }, lift: gift.lift, cost: 1.5 })
+  const speak = speakPreview(s)
+  if (speak.available) moves.push({ move: { kind: 'speak' }, lift: speak.lift, cost: 2 })
+  return moves.sort((a, b) => a.cost - b.cost || b.lift - a.lift)
 }
+
+function gapToEgg(s: GameState): number {
+  const l = s.list!
+  const { position, eggsLeft } = listStanding(s)
+  const above = l.candidates.slice(0, position - 1).filter((c) => c.claimed).length
+  const last = l.candidates[eggsLeft.length + above - 1]
+  if (!last) return Infinity
+  return last.score - l.candidates[position - 1].score + 1
+}
+
+const bestLifts = (moves: Priced[], n: number) =>
+  [...moves].sort((a, b) => b.lift - a.lift).slice(0, n).reduce((sum, m) => sum + m.lift, 0)
 
 function listTurn(s: GameState, b: Bot): void {
   const l = s.list!
@@ -203,13 +216,17 @@ function listTurn(s: GameState, b: Bot): void {
     ]
     return play(s, pickOf(b, all))
   }
-  const { free, fresh, spent } = listMoves(s)
-  const last = l.round === l.rounds
-  if (!holdPreview(s).available) return play(s, [...free, ...fresh, ...spent][0])
-  if (!last) return play(s, free[0] ?? { kind: 'hold' })
-  if (listStanding(s).inReach) return play(s, free[0] ?? { kind: 'hold' })
-  for (const m of [...free, ...fresh, ...spent]) if (gainsEgg(s, m)) return play(s, m)
-  play(s, free[0] ?? { kind: 'hold' })
+  const moves = listMoves(s)
+  if (!holdPreview(s).available) return play(s, moves[0].move)
+  const free = moves.filter((m) => m.cost === 0).sort((a, c) => c.lift - a.lift)[0]
+  const fallback = free?.move ?? { kind: 'hold' }
+  if (listStanding(s).inReach) return play(s, fallback)
+  const gap = gapToEgg(s)
+  const roundsLeft = l.rounds - l.round + 1
+  if (bestLifts(moves, roundsLeft) < gap || free) return play(s, fallback)
+  if (bestLifts(moves, roundsLeft - 1) >= gap) return listHold(s)
+  const now = moves.find((m) => m.lift + bestLifts(moves.filter((x) => x !== m), roundsLeft - 1) >= gap)
+  play(s, now?.move ?? fallback)
 }
 
 function claim(s: GameState, b: Bot): void {

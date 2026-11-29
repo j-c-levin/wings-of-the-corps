@@ -48,9 +48,11 @@ export function baseState(seed: number): GameState {
   }
 }
 
+export class Unresolvable extends Error {}
+
 function find<T extends { id: string }>(xs: T[], id: string, what: string): T {
   const found = xs.find((x) => x.id === id)
-  if (!found) throw new Error(`unknown ${what} ${id}`)
+  if (!found) throw new Unresolvable(`unknown ${what} ${id}`)
   return found
 }
 

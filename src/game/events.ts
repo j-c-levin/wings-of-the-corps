@@ -4,7 +4,7 @@ import { OPENING_ID, SPONSORSHIP } from './content/events/opening'
 import { applyEffects, fill, previewEffects } from './effects'
 import { offerOrder } from './orders'
 import { chance, next, pick } from './rng'
-import { figure, freeDragons, officer } from './state'
+import { Unresolvable, figure, freeDragons, officer } from './state'
 import type { Change, Effect, EventTemplate, GameState, OptionTemplate, Slots } from './types'
 
 export { OPENING_ID }
@@ -144,8 +144,9 @@ function previewOption(s: GameState, templateId: string, o: OptionTemplate, slot
   const trial = s.coin < need ? { ...s, coin: need } : s
   try {
     return [...previewEffects(trial, effectsOf(trial, o, slots), slots), ...sponsorChanges(s, templateId, o.id, false)]
-  } catch {
-    return []
+  } catch (e) {
+    if (e instanceof Unresolvable) return []
+    throw e
   }
 }
 

@@ -126,6 +126,24 @@ describe('currentView and choose', () => {
     expect(() => choose(s, 'ghost')).toThrow()
   })
 
+  it('lets a real fault in an option preview surface instead of hiding it', () => {
+    EVENTS['t-broken'] = event('t-broken', {
+      when: () => false,
+      options: [
+        {
+          id: 'broken',
+          label: 'Broken',
+          effects: () => {
+            throw new TypeError('a bug')
+          },
+          result: '',
+        },
+        { id: 'plain', label: 'Do nothing', effects: [], result: '' },
+      ],
+    })
+    expect(() => currentView(at('t-broken'))).toThrow('a bug')
+  })
+
   it('still previews an option that is unavailable only for its needs', () => {
     const s = at('t-dinner')
     const before = JSON.stringify(s)

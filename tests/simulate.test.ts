@@ -17,6 +17,16 @@ describe('the harness', () => {
     }
   })
 
+  it('relieves a commander who declines every order, and soon', () => {
+    const turns = Array.from({ length: 100 }, (_, i) => {
+      const r = runBot('sitter', i + 1)
+      expect(r.ending, `seed ${i + 1}`).toBe('relieved')
+      return r.turns
+    }).sort((a, b) => a - b)
+    expect(turns[turns.length - 1]).toBeLessThanOrEqual(35)
+    expect(turns[50]).toBeLessThanOrEqual(25)
+  })
+
   it('wins more often playing steadily than at random', () => {
     const wins = (name: 'steady' | 'random') =>
       Array.from({ length: 200 }, (_, i) => runBot(name, i + 1)).filter((r) => r.ending === 'promoted').length

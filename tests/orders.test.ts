@@ -213,6 +213,36 @@ describe('resolveReturns', () => {
     }
   })
 
+  it('charges the failure cost shown when the order was accepted, however expectation moves', () => {
+    let checked = 0
+    for (let seed = 1; seed < 400 && checked < 5; seed++) {
+      const s = setup(seed, 't-hard')
+      s.renown = 100
+      s.expectation = 10
+      const shown = Number(/-(\d+)/.exec(orderView(s)!.failCost[0].detail)![1])
+      acceptOrder(s, ['d1'], null)
+      s.expectation = 60
+      s.turn = s.active[0].returnsOn
+      resolveReturns(s)
+      if (s.reports[0].text !== 'It went badly.') continue
+      expect(s.renown).toBe(100 - shown)
+      checked++
+    }
+    expect(checked).toBe(5)
+  })
+
+  it('decides an order by the odds shown when it was accepted', () => {
+    const s = setup(1, 't-hard')
+    const shown = orderOdds(s, 't-hard', ['d1'], null).success
+    acceptOrder(s, ['d1'], null)
+    expect(s.active[0].success).toBe(shown)
+    officer(s, 'edmund').skill = 10
+    s.active[0].success = 0
+    s.turn = s.active[0].returnsOn
+    resolveReturns(s)
+    expect(s.reports[0].text).toBe('It went badly.')
+  })
+
   it('shows a patron asker’s step down among the failure costs', () => {
     const s = setup(1, 't-patron', 'harcourt')
     expect(orderView(s)!.failCost.map((c) => c.label)).toEqual(['Renown', 'Sir Josiah Harcourt'])

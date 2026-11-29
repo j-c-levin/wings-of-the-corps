@@ -168,7 +168,15 @@ export function acceptOrder(s: GameState, dragonIds: string[], riderId: string |
   const returnsOn = s.turn + t.awayTurns
   const sent = dragonIds.map((id) => dragon(s, id))
   for (const d of sent) d.awayUntil = returnsOn
-  s.active.push({ templateId: t.id, askerId, dragonIds, riderId, returnsOn })
+  s.active.push({
+    templateId: t.id,
+    askerId,
+    dragonIds,
+    riderId,
+    returnsOn,
+    success: orderOdds(s, t.id, dragonIds, riderId).success,
+    failRenown: failRenown(s, t),
+  })
   if (t.asker === 'patron') s.flags[LAST_ERRAND] = s.turn
   const names = sent.map((d) => d.name).join(' and ')
   s.result = {
@@ -236,7 +244,7 @@ function resolveOne(s: GameState, a: ActiveOrder): void {
   const rider = a.riderId && officer(s, a.riderId).status === 'serving' ? a.riderId : null
   const slots: Slots = { ...askerSlots(a.askerId), ...(sent[0] ? { dragon: sent[0] } : {}) }
   const patron = t.asker === 'patron' && a.askerId ? figure(s, a.askerId) : null
-  const won = sent.length > 0 && chance(s, orderOdds(s, t.id, sent, rider).success)
+  const won = sent.length > 0 && chance(s, a.success ?? orderOdds(s, t.id, sent, rider).success)
   const changes: Change[] = []
   const lines = [fill(won ? t.success : t.failure, slots, s)]
 
@@ -250,7 +258,7 @@ function resolveOne(s: GameState, a: ActiveOrder): void {
     if (patron && patron.tier < 2) effects.push({ t: 'tier', figure: patron.id, by: 1 })
     changes.push(...applyEffects(s, effects, slots))
   } else {
-    changes.push(...applyEffects(s, [{ t: 'renown', by: -failRenown(s, t) }], slots))
+    changes.push(...applyEffects(s, [{ t: 'renown', by: -(a.failRenown ?? failRenown(s, t)) }], slots))
     if (patron) changes.push(...applyEffects(s, [{ t: 'tier', figure: patron.id, by: -1 }], slots))
     if (t.stakes === 'officer' && sent.length > 0 && chance(s, OFFICER_DEATH)) {
       killOfficer(s, officer(s, rider ?? dragon(s, sent[0]).captainId), changes, lines)
