@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { RENOWN_GOAL } from '../src/game/balance'
+import { NO_MORE_LISTS, RENOWN_GOAL } from '../src/game/balance'
 import { FIGURES } from '../src/game/content/cast'
 import { ALL_EVENTS } from '../src/game/content/events'
 import { ALL_ORDERS } from '../src/game/content/orders'
@@ -23,8 +23,18 @@ import { baseState, eligibleCandidates, officer } from '../src/game/state'
 import { continueTurn, newMission, putForward } from '../src/game/turn'
 import type { Breed, Effect, EventTemplate, GameState, Slots, Tier } from '../src/game/types'
 
-type Variant = 'mid' | 'friends' | 'foes' | 'lean'
-const VARIANTS: Variant[] = ['mid', 'friends', 'foes', 'lean']
+type Variant = 'mid' | 'friends' | 'foes' | 'lean' | 'extremes'
+const VARIANTS: Variant[] = ['mid', 'friends', 'foes', 'lean', 'extremes']
+const EXTREMES: Record<string, Tier> = {
+  barham: 3,
+  ashcombe: 3,
+  harcourt: 2,
+  wexford: 3,
+  fane: -3,
+  pike: -3,
+  wetherby: 1,
+  cray: -2,
+}
 const DECK = ALL_EVENTS.filter((e) => e.category !== 'opening' && e.category !== 'consequence')
 const CONSEQUENCES = ALL_EVENTS.filter((e) => e.category === 'consequence')
 
@@ -54,12 +64,14 @@ function fixture(seed: number, variant: Variant): GameState {
     { ...structuredClone(officer(s, 'pell')), id: 'junior-2-1', name: 'Ned Furlong', heldForDragonId: null },
     { ...structuredClone(officer(s, 'pell')), id: 'ghost', name: 'Will Ferris', status: 'dead', heldForDragonId: null },
   )
-  const tiers: Record<Variant, Tier | null> = { mid: null, friends: 2, foes: -2, lean: 0 }
+  const tiers: Record<Variant, Tier | null> = { mid: null, friends: 2, foes: -2, lean: 0, extremes: null }
   for (const f of s.figures) {
     const t = tiers[variant]
-    if (t !== null) f.tier = t
+    if (variant === 'extremes') f.tier = EXTREMES[f.id]
+    else if (t !== null) f.tier = t
     else if (f.id !== 'fane') f.tier = 1
   }
+  if (variant === 'extremes') s.expectation = 20
   return s
 }
 
@@ -74,7 +86,7 @@ function resolved(s: GameState, e: EventTemplate, slots: Slots): Effect[][] {
 }
 
 function resolvedSomewhere(e: EventTemplate): Effect[][] | null {
-  for (const variant of ['lean', 'mid', 'friends', 'foes'] as Variant[]) {
+  for (const variant of ['lean', 'mid', 'friends', 'foes', 'extremes'] as Variant[]) {
     const s = fixture(1, variant)
     const slots = e.cast ? e.cast(s, (xs) => xs[0]) : {}
     if (slots) return resolved(s, e, slots)
@@ -100,7 +112,7 @@ function ledger(effects: Effect[]): Record<string, number> {
     else if (e.t === 'hold') (add('insured', 1), add(`career:${e.officer}`, -1))
     else if (e.t === 'release') (add('insured', -1), add(`career:${e.officer}`, 1))
     else if (e.t === 'queue') add(`owed:${e.event}`, -1)
-    else if (e.t === 'flag' && e.value > 0 && /^(promised:|safe:|pledge$)/.test(e.key)) add(`bound:${e.key}`, -1)
+    else if (e.t === 'flag' && e.value > 0 && /^(promised:|safe:|lent:|pledge$)/.test(e.key)) add(`bound:${e.key}`, -1)
   }
   return v
 }
@@ -112,8 +124,10 @@ function beats(a: Effect[], b: Effect[]): boolean {
   return keys.every((k) => (x[k] ?? 0) >= (y[k] ?? 0)) && keys.some((k) => (x[k] ?? 0) > (y[k] ?? 0))
 }
 
-// Help from a friend at +2 may be a pure gain: these are the only options allowed to beat another outright.
+// Help from a friend at +2 or +3 may be a pure gain: these are the only options allowed to beat another outright.
 const GIFTS_AT_PLUS_TWO = new Set([
+  'whisper-at-the-admiralty/friend',
+  'spite/friend',
   'friend-indeed/money',
   'friend-indeed/word',
   'friend-indeed/officer',
@@ -136,6 +150,45 @@ function dominations(s: GameState, e: EventTemplate, slots: Slots): string[] {
     }),
   )
   return found
+}
+
+const CHEAP = 15
+
+function price(effects: Effect[]): string[] {
+  return Object.entries(ledger(effects))
+    .filter(([, n]) => n < 0)
+    .map(([key]) => key)
+}
+
+function coinDodges(s: GameState, e: EventTemplate, slots: Slots): string[] {
+  const effects = resolved(s, e, slots)
+  const paysOtherwise = (i: number) =>
+    !GIFTS_AT_PLUS_TWO.has(`${e.id}/${e.options[i].id}`) && price(effects[i]).some((key) => key !== 'coin')
+  return e.options.flatMap((o, i) => {
+    const paid = price(effects[i])
+    const cheap = paid.length === 1 && paid[0] === 'coin' && ledger(effects[i]).coin >= -CHEAP
+    const others = e.options.map((_, j) => j).filter((j) => j !== i)
+    return cheap && others.some(paysOtherwise) ? [`${e.id}/${o.id}`] : []
+  })
+}
+
+function unfelt(e: EventTemplate, effects: Effect[][]): string[] {
+  return e.options.flatMap((o, i) =>
+    effects[i].flatMap((x) => {
+      const slighted =
+        (x.t === 'tier' && x.by < 0 && x.figure) || (x.t === 'loyalty' && x.by < 0 && x.officer) || null
+      return slighted && !o.result.includes(`{${slighted}}`) ? [`${e.id}/${o.id}: {${slighted}}`] : []
+    }),
+  )
+}
+
+function staging(e: EventTemplate): { s: GameState; slots: Slots }[] {
+  return VARIANTS.map((v) => fixture(1, v))
+    .filter((s) => e.category === 'consequence' || (e.when?.(s) ?? true))
+    .flatMap((s) => {
+      const slots = e.cast ? e.cast(s, (xs) => xs[0]) : {}
+      return slots ? [{ s, slots }] : []
+    })
 }
 
 function futures(s: GameState): GameState[] {
@@ -180,6 +233,7 @@ function playThrough(s: GameState, trail: string[], deep: number): void {
   const effects = resolved(s, e, s.current.slots).map((x) => JSON.stringify(x))
   expect(new Set(effects).size, `${where}: options differ`).toBe(effects.length)
   expect(dominations(s, e, s.current.slots), where).toEqual([])
+  expect(coinDodges(s, e, s.current.slots), where).toEqual([])
 
   for (const o of view.options.filter((x) => x.available)) {
     const t = structuredClone(s)
@@ -259,7 +313,34 @@ describe('the registries', () => {
       return [...here].filter((id) => !elsewhere.has(id) && !new Set(eligibleEvents(fixture(1, 'mid'))).has(id))
     }
     expect(onlyFor('friends').length).toBeGreaterThanOrEqual(3)
-    expect(onlyFor('foes').length).toBeGreaterThanOrEqual(2)
+    expect(onlyFor('foes').length).toBeGreaterThanOrEqual(5)
+    expect(onlyFor('extremes')).toEqual(expect.arrayContaining(['spite', 'name-it', 'no-matter-what']))
+  })
+
+  it('give every patron an earned and costly step from +2 to +3', () => {
+    const s = fixture(1, 'friends')
+    for (const patron of FIGURES.filter((f) => f.role === 'patron')) {
+      const paths = ALL_EVENTS.filter((e) => e.category !== 'opening' && (e.when?.(s) ?? true)).filter((e) => {
+        const slots = e.cast ? e.cast(s, (xs) => xs[0]) : {}
+        if (!slots) return false
+        return resolved(s, e, slots).some(
+          (effects) =>
+            effects.some((x) => x.t === 'tier' && x.by > 0 && (slots[x.figure] ?? x.figure) === patron.id) &&
+            price(effects).length > 0,
+        )
+      })
+      expect(paths.length, patron.id).toBeGreaterThanOrEqual(1)
+    }
+  })
+
+  it('let a figure at +3 or -3 be seen to act', () => {
+    const s = fixture(1, 'extremes')
+    const calm = fixture(1, 'lean')
+    for (const id of ['spite', 'name-it', 'no-matter-what']) {
+      expect(EVENTS[id].when!(s), id).toBe(true)
+      expect(EVENTS[id].when!(calm), id).toBe(false)
+      expect(EVENTS[id].options.length, id).toBeGreaterThanOrEqual(2)
+    }
   })
 
   it('move two figures opposite ways somewhere in society', () => {
@@ -319,6 +400,37 @@ describe('the orders', () => {
       if (o.stakes === 'dragon') expect(o.body, o.id).toMatch(/dragon/i)
     }
   })
+
+  it('assume no breed the gating does not guarantee, and announce no fate the rules decide', () => {
+    for (const o of ALL_ORDERS) {
+      expect(o.body, o.id).not.toMatch(/small and fast|your courier|Winchester|Greyling|Grey Copper|Reaper/)
+      expect(o.failure, o.id).not.toMatch(/killed|dead|died|did not come home|is lost/i)
+      if (o.stakes === 'dragon') expect(o.failure, o.id).not.toMatch(/\{dragon\} (came|got|limped|is) (home|back)/)
+    }
+    for (const e of ALL_EVENTS) {
+      expect(textsOf(e).join(' '), e.id).not.toMatch(/(your|the covert’s|the) courier\b/)
+    }
+  })
+
+  it('do not ask twice for a thing that can only happen once', () => {
+    for (const id of ['elopement', 'strongbox', 'guest', 'wager', 'prisoner']) {
+      const s = fixture(1, 'mid')
+      expect(ORDERS[id].when!(s), id).toBe(true)
+      s.nextList.onTurn = NO_MORE_LISTS
+      s.current = { kind: 'order', templateId: id, askerId: ORDERS[id].asker === 'patron' ? 'harcourt' : null }
+      s.phase = 'event'
+      acceptOrder(s, [orderView(s)!.freeDragons[0].id], null)
+      for (let i = 0; i < 40 && s.active.length > 0; i++) {
+        if (s.phase === 'result') continueTurn(s)
+        else if (s.phase === 'event' && s.current?.kind === 'event') {
+          choose(s, currentView(s)!.options.filter((o) => o.available)[0].id)
+        } else if (s.phase === 'event' && s.current?.kind === 'order') declineOrder(s)
+        else break
+      }
+      expect(s.active, id).toHaveLength(0)
+      expect(ORDERS[id].when!(s), id).toBe(false)
+    }
+  })
 })
 
 describe('events on a mid-mission covert', () => {
@@ -334,6 +446,55 @@ describe('events on a mid-mission covert', () => {
       }
     }
     expect([...new Set(found)]).toEqual([])
+  })
+
+  it('offer no cheap way out in coin where another option costs a person or a name', () => {
+    const found = ALL_EVENTS.filter((e) => e.category !== 'opening').flatMap((e) =>
+      staging(e).flatMap(({ s, slots }) => coinDodges(s, e, slots)),
+    )
+    expect([...new Set(found)]).toEqual([])
+    const dodge: EventTemplate = {
+      id: 'dodge',
+      category: 'society',
+      title: '',
+      body: '',
+      options: [
+        { id: 'a', label: '', effects: [{ t: 'tier', figure: 'barham', by: -1 }], result: '' },
+        { id: 'b', label: '', effects: [{ t: 'loyalty', officer: 'reeve', by: -1 }], result: '' },
+        { id: 'pay', label: '', effects: [{ t: 'coin', by: -10 }], result: '' },
+      ],
+    }
+    expect(coinDodges(fixture(1, 'mid'), dodge, {})).toEqual(['dodge/pay'])
+  })
+
+  it('say in the result who was slighted, figure or officer', () => {
+    const found = ALL_EVENTS.filter((e) => e.category !== 'opening').flatMap((e) =>
+      staging(e).flatMap(({ s, slots }) => unfelt(e, resolved(s, e, slots))),
+    )
+    expect([...new Set(found)]).toEqual([])
+  })
+
+  it('promise no absence the rules do not enforce', () => {
+    for (const e of ALL_EVENTS) {
+      expect(textsOf(e).join(' '), e.id).not.toMatch(/fortnight|month of harness|no flying/)
+    }
+  })
+
+  it('teach early what loyalty does', () => {
+    const s = newMission(1)
+    choose(s, 'reeve')
+    const lesson = EVENTS['crew-chiefs-word']
+    expect(lesson.when!(s)).toBe(false)
+    s.dragons.push({ id: 'd', name: 'Alacritas', breed: 'winchester', captainId: 'reeve', temper: 'proud', awayUntil: null, mendingUntil: null })
+    officer(s, 'reeve').rank = 'captain'
+    s.turn = 5
+    expect(lesson.when!(s)).toBe(true)
+    expect(lesson.body).toMatch(/transfer/)
+    s.turn = 30
+    expect(lesson.when!(s)).toBe(false)
+    officer(s, 'pell').loyalty = -1
+    expect(lesson.when!(s)).toBe(true)
+    expect(lesson.cast!(s, (xs) => xs[0])).toEqual({ officer: 'pell' })
   })
 
   it('bind every slot their text names', () => {
@@ -360,7 +521,7 @@ describe('events on a mid-mission covert', () => {
       }
     }
     for (const e of [...DECK, ...CONSEQUENCES]) expect(exercised.has(e.id), `${e.id} was reached`).toBe(true)
-  })
+  }, 60_000)
 
   it('write two to four sentences a card and short labels', () => {
     for (const e of ALL_EVENTS) {
@@ -396,7 +557,7 @@ function lcg(seed: number): () => number {
 
 function keepInCommand(s: GameState): void {
   s.expectation = -100
-  s.renown = Math.min(s.renown, RENOWN_GOAL - 20)
+  s.renown = Math.min(s.renown, RENOWN_GOAL - 45)
 }
 
 function step(s: GameState, rnd: () => number, candidate?: string, cautious = false): void {

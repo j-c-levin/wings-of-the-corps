@@ -65,6 +65,13 @@ export const listAhead = (s: GameState): boolean => listIn(s) !== Infinity
 
 export const listWithin = (s: GameState, turns: number): boolean => listIn(s) >= 1 && listIn(s) <= turns
 
+export const lentKey = (officerId: string): string => `lent:${officerId}`
+
+export function bestFriend(s: GameState, notId?: string): string {
+  const others = s.figures.filter((f) => f.id !== notId)
+  return others.reduce((best, f) => (f.tier > best.tier ? f : best), others[0]).id
+}
+
 export const promiseKey = (officerId: string): string => `promised:${officerId}`
 
 export const unpromised = (s: GameState, o: Officer): boolean => !s.flags[promiseKey(o.id)]

@@ -27,33 +27,58 @@ const queuedOnly = { when: () => false }
 const hostRemembers: EventTemplate = {
   id: 'host-remembers',
   category: 'consequence',
-  title: '{ashcombe} Remembers',
+  title: 'Two Cards Again',
   body:
-    '{ashcombe} has not forgotten the Thursday on which you were on duty. She is one short for her card-party tonight, and her note observes that the Channel may surely be trusted to stay where it is for one evening.',
+    'Neither {barham} nor {ashcombe} has forgotten the Thursday on which you were on duty. Each has now asked you for Saturday, and each has taken care to learn that the other has asked. The Channel, both notes observe, may surely be trusted to stay where it is for one evening.',
   ...queuedOnly,
   cast: () => people('ashcombe', 'barham'),
   options: [
     {
-      id: 'go',
-      label: 'Go, and be agreeable',
-      effects: [renown(-1)],
+      id: 'barham',
+      label: 'Dine with {barham}',
+      effects: [tier('ashcombe', -1)],
       result:
-        'You make a fourth at whist until two in the morning and are forgiven by degrees. The dawn patrol goes out late, and a revenue officer at Hythe has written to say that he noticed.',
+        '{barham} receives you as a man receives a debt paid late: correctly, and without thanks. {ashcombe} kept your place empty until the soup, so that her guests might see it, and has told every one of them whose it was.',
     },
     {
-      id: 'flowers',
-      label: 'Send hothouse flowers and stay away',
-      needs: { coin: 10 },
-      effects: [coin(-10)],
+      id: 'ashcombe',
+      label: 'Go to {ashcombe}',
+      effects: [tier('barham', -1)],
       result:
-        'Ten guineas’ worth of camellias arrive in Berkeley Square with your compliments. {ashcombe} allows that you are busy, but not, at least, careless.',
+        '{ashcombe} forgives you by degrees over four rubbers of whist, and counts the evening as no more than her due. {barham} dined beside an empty chair for the second time, and tells his club that he does not lay a third place for an aviator.',
     },
     {
       id: 'duty',
       label: 'Plead duty a second time',
-      effects: [tier('ashcombe', -1)],
+      effects: [renown(1), tier('ashcombe', -1), tier('barham', -1)],
       result:
-        '{ashcombe} writes that she will not trouble you again. She is a woman of her word in such matters.',
+        'You fly the patrol again, and it is noticed at the Admiralty that the covert is never off its station. It is noticed in Mayfair too. {ashcombe} writes that she will not trouble you again, and {barham} does not write at all.',
+    },
+  ],
+}
+
+const clerkTalks: EventTemplate = {
+  id: 'clerk-talks',
+  category: 'consequence',
+  title: 'The Clerk’s New Watch',
+  body:
+    'The junior clerk in {wetherby}’s office has bought a watch, a waistcoat and a share in a lottery ticket, all in one week. {wetherby} has asked him where an Admiralty clerk comes by fifteen guineas. The clerk, who is not a brave man, has told him.',
+  ...queuedOnly,
+  cast: () => people('wetherby'),
+  options: [
+    {
+      id: 'own',
+      label: 'Own that you paid him',
+      effects: [tier('wetherby', -2)],
+      result:
+        'You write that the money was yours and the question was yours. {wetherby} replies in his own hand that he had thought better of you, and that he will read your returns in future as he reads a tradesman’s bill. The clerk keeps his place.',
+    },
+    {
+      id: 'deny',
+      label: 'Deny it, and let the clerk answer',
+      effects: [tier('wetherby', -1), renown(-2)],
+      result:
+        'Your word is taken against a clerk’s, as it was bound to be, and he is turned out without a character. {wetherby} believes you officially, and no further. The other clerks, who copy every paper that bears your name, believe the clerk.',
     },
   ],
 }
@@ -150,7 +175,7 @@ const loanDue: EventTemplate = {
     },
     {
       id: 'service',
-      label: 'Offer her the courier’s services',
+      label: 'Offer her a dragon’s services',
       needs: { freeDragon: true },
       effects: [tier('wetherby', -1), flag('loan', 0)],
       result:
@@ -206,9 +231,9 @@ const barhamCallsIn: EventTemplate = {
       id: 'money',
       label: 'Offer him money after all',
       needs: { coin: 25 },
-      effects: [coin(-25)],
+      effects: [coin(-25), tier('barham', -1)],
       result:
-        'He takes it, at a price that has risen since you first declined to pay: twenty-five guineas to the election fund. {barham} remarks that he prefers a friend who knows his own mind the first time.',
+        'He takes it, at a price that has risen since you first declined to pay: twenty-five guineas to the election fund. {barham} remarks that he prefers a friend who knows his own mind the first time, and that he will not trouble you with a choice again.',
     },
     {
       id: 'refuse',
@@ -242,9 +267,9 @@ const signalBook: EventTemplate = {
       id: 'redeem',
       label: 'Buy it back and say nothing',
       needs: { coin: 10 },
-      effects: (s) => [coin(-10), flag('barnaby-kept', s.turn)],
+      effects: (s) => [coin(-10), loyalty('officer', -1), flag('barnaby-kept', s.turn)],
       result:
-        'The book is redeemed for ten guineas and {barnaby} for nothing at all; he is set to learn every signal in it by heart. {harcourt} never hears a word of it, and so has nothing to be grateful for.',
+        'The book is redeemed for ten guineas and {barnaby} for nothing at all, and {harcourt} never hears a word of it. {officer}, who has stood the boy’s watches for a month, sees him bought out of trouble with the covert’s money, and tells the mess whose nephew it pays to be.',
     },
     {
       id: 'uncle',
@@ -387,9 +412,9 @@ const stoodAndLost: EventTemplate = {
     {
       id: 'open',
       label: 'Say the next name is open',
-      effects: (s, slots) => [settled('officer')(s, slots)],
+      effects: (s, slots) => [loyalty('officer', -1), settled('officer')(s, slots)],
       result:
-        'You say that the promise was kept and the next list is a new question. {officer} allows that this is fair. It is the kind of fairness that is remembered.',
+        'You say that the promise was kept and the next list is a new question. {officer} allows that this is fair. It is the kind of fairness that is remembered, and {officer} is seen to remember it at every meal.',
     },
   ],
 }
@@ -475,18 +500,21 @@ const wordToAnOfficer: EventTemplate = {
   options: [
     {
       id: 'amends',
-      label: 'Make what amends money can',
-      needs: { coin: 15 },
-      effects: (s, slots) => [coin(-15), settled('officer')(s, slots)],
+      label: 'Make amends in your next despatch',
+      effects: (s, slots) => [
+        record('officer', 1, 'Commended by name to the Admiralty'),
+        renown(-2),
+        settled('officer')(s, slots),
+      ],
       result:
-        'You hand over fifteen guineas and an apology, and {officer} takes the one and hears the other. The forms are not mentioned again. Neither is the next list.',
+        'You cannot give back the list, so you give what a commander can: the season’s best work, in the despatch, under {officer}’s name and not your own. The Admiralty reads it and wonders what the commander was doing. The forms are not mentioned again.',
     },
     {
       id: 'again',
       label: 'Promise again, and mean it',
       effects: (s, slots) => [loyalty('officer', -1), flag(promiseKey(slots.officer), s.nextList.number)],
       result:
-        '{officer} looks at you for some time and says that a second promise is worth what the first was, until it is kept. The covert has heard you give it.',
+        '{officer} looks at you for some time and says that a second promise is worth what the first was, until it is kept. The covert has heard you give it, and has heard how it was received.',
     },
     {
       id: 'service',
@@ -542,28 +570,32 @@ const transfer: EventTemplate = {
       label: 'Sign it',
       effects: [leave('officer')],
       result:
-        '{officer} goes north on the Tuesday mail with one trunk, and shakes your hand at the gate, correctly. The covert watches the coach out of sight and then looks, for a moment, at you.',
+        '{officer} goes north on the Tuesday mail with one trunk, and shakes your hand at the gate, correctly. An officer slighted once too often does not sulk, but goes. The covert watches the coach out of sight and then looks, for a moment, at you.',
     },
     {
       id: 'amends',
-      label: 'Buy another chance',
-      needs: { coin: 20 },
-      effects: [coin(-20), loyalty('officer', 2)],
+      label: 'Mend it, at your own expense',
+      effects: [
+        loyalty('officer', 2),
+        record('officer', 1, 'Commended by name to the Admiralty'),
+        renown(-3),
+      ],
       result:
-        'You offer back-pay, a better berth and an apology, in ascending order of difficulty. {officer} hears all three and withdraws the form. It goes into a drawer, and not into the fire.',
+        'You offer a line in the despatch, a better berth and an apology before the mess, in ascending order of difficulty. {officer} hears all three and withdraws the form. It goes into a drawer and not into the fire, and the Admiralty wonders at a commander who commends the officer he very nearly lost.',
     },
     {
       id: 'refuse',
       label: 'Refuse to forward it',
       effects: [renown(-2), loyalty('officer', 1)],
       result:
-        '{officer} appeals over your head, is refused there too, and stays on at the covert because there is nowhere else to stay. The Admiralty has made a note of a commander whose officers write to it.',
+        '{officer} appeals over your head, is refused there too, and stays on at the covert because there is nowhere else to stay, which is not at all the same as staying. The Admiralty has made a note of a commander whose officers write to it.',
     },
   ],
 }
 
 export const CONSEQUENCES: EventTemplate[] = [
   hostRemembers,
+  clerkTalks,
   pikeLearns,
   packetNoticed,
   loanDue,

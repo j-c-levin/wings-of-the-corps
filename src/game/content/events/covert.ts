@@ -11,6 +11,7 @@ import {
   hold,
   juniors,
   leave,
+  lentKey,
   listIn,
   listWithin,
   loyalty,
@@ -64,7 +65,7 @@ const plainQuestion: EventTemplate = {
       label: 'Promise nothing',
       effects: [loyalty('officer', -1)],
       result:
-        'You say that a list is decided on the day and not before. {officer} thanks you for your candour, in the voice people keep for thanking surgeons.',
+        'You say that a list is decided on the day and not before. {officer} thanks you for your candour, in the voice people keep for thanking surgeons, and is seen that evening reading the Gazette’s list of vacancies in other coverts.',
     },
   ],
 }
@@ -104,7 +105,7 @@ const offerFromKent: EventTemplate = {
       label: 'Refuse to sign the transfer',
       effects: [loyalty('officer', -1)],
       result:
-        'You remind {officer} that a transfer wants a commander’s signature, and that yours is not to be had. {officer} stays, as one stays in out of the rain. {fane} tells the story at dinner as an instance of your generosity.',
+        'You remind {officer} that a transfer wants a commander’s signature, and that yours is not to be had. {officer} stays, as one stays in out of the rain, and lets the mess know that the staying was not by choice. {fane} tells the story at dinner as an instance of your generosity.',
     },
   ],
 }
@@ -130,15 +131,14 @@ const secondAttachment: EventTemplate = {
       label: 'Order {officer} to stay by {dragon}',
       effects: fx(hold('officer', 'dragon'), loyalty('officer', -1), heldSince),
       result:
-        'The order is read and obeyed. {dragon} is pleased to have the arrangement made regular. {officer} salutes, and can be seen that evening looking at the list of eggs pinned up in the mess, as at a ship that has sailed.',
+        'The order is read and obeyed. {dragon} is pleased to have the arrangement made regular. {officer} salutes, and can be seen that evening looking at the list of eggs pinned up in the mess, as at a ship that has sailed with somebody else aboard.',
     },
     {
       id: 'ask',
-      label: 'Ask it as a favour, and pay for it',
-      needs: { coin: 15 },
-      effects: fx(hold('officer', 'dragon'), coin(-15), heldSince),
+      label: 'Ask it as a favour, for one list only',
+      effects: fx(hold('officer', 'dragon'), (s, slots) => [flag(lentKey(slots.officer), s.nextList.number)]),
       result:
-        'You put it as a service to the covert, and add a lieutenant’s share of the next prize in advance. {officer} takes a day to think and then agrees, like a person signing a long lease.',
+        'You put it as a service to the covert, to last until the next list has passed and no longer. {officer} takes a day to think and then agrees, on your word. {dragon} is told nothing about the term, dragons having no notion of a lease.',
     },
     {
       id: 'leave',
@@ -159,7 +159,10 @@ const bench: EventTemplate = {
     '{officer} has been kept beside {dragon} against the day {captain} does not come home, and has now watched a list go by from the ground. Nothing has been said. The harness has never been so well oiled, and the Gazette’s promotions are read aloud at breakfast, every one.',
   ...staged((s, pick) => {
     const held = hands(s).filter(
-      (o) => s.dragons.some((d) => d.id === o.heldForDragonId) && (s.flags[heldKey(o.id)] ?? 0) < s.nextList.number,
+      (o) =>
+        s.dragons.some((d) => d.id === o.heldForDragonId) &&
+        !s.flags[lentKey(o.id)] &&
+        (s.flags[heldKey(o.id)] ?? 0) < s.nextList.number,
     )
     if (!held.length) return null
     const officer = pick(held)
@@ -175,19 +178,49 @@ const bench: EventTemplate = {
         'You say that the covert will take its chance. {officer} thanks you in very few words and goes to brush a coat for the board. {dragon} asks whether this means that {officer} is going away, and is not wholly comforted by ‘not yet’.',
     },
     {
-      id: 'rent',
-      label: 'Hold firm, and pay for the waiting',
-      needs: { coin: 10 },
-      effects: [coin(-10)],
-      result:
-        'You cannot give {officer} an egg, so you give what you can: ten guineas and the first place at the mess table. It is taken civilly. It is understood by both of you to be rent.',
-    },
-    {
       id: 'hold',
       label: 'Hold firm',
       effects: [loyalty('officer', -1)],
       result:
-        'You say that the wing cannot afford to lose {dragon}, which is true. {officer} says ‘No, of course’, which is also true, and goes back to the harness.',
+        'You say that the wing cannot afford to lose {dragon}, which is true. {officer} says ‘No, of course’, which is also true, and goes back to the harness. It is kept beautifully, by an officer who has stopped expecting anything of you.',
+    },
+  ],
+}
+
+const oneListOnly: EventTemplate = {
+  id: 'one-list-only',
+  category: 'consequence',
+  title: 'For One List Only',
+  weight: 40,
+  body:
+    'You asked {officer} to stand by {dragon} for one list and no longer, and that list has come and gone. {officer} has not mentioned it. The coat for the board has been brushed and hung where you cannot fail to see it.',
+  ...staged((s) => {
+    const officer = hands(s).find((o) => {
+      const since = s.flags[lentKey(o.id)]
+      return !!since && since < s.nextList.number && s.dragons.some((d) => d.id === o.heldForDragonId)
+    })
+    if (!officer) return null
+    const dragon = s.dragons.find((d) => d.id === officer.heldForDragonId)!
+    return { officer: officer.id, dragon: dragon.id, captain: dragon.captainId }
+  }),
+  options: [
+    {
+      id: 'keep',
+      label: 'Keep your word',
+      effects: (_s, slots) => [release('officer'), loyalty('officer', 1), flag(lentKey(slots.officer), 0)],
+      result:
+        'You say that the term is up and the lists are open again. {officer} thanks you briefly and goes to see about the coat. {dragon} must take its chance with {captain} as before, and the surgeon shakes his head.',
+    },
+    {
+      id: 'break',
+      label: 'Say the covert cannot spare it yet',
+      effects: (s, slots) => [
+        loyalty('officer', -2),
+        flag(lentKey(slots.officer), 0),
+        flag(heldKey(slots.officer), s.nextList.number),
+      ],
+      result:
+        'You say that {dragon} cannot be risked and the arrangement must stand. {officer} hears you out, and observes that a favour asked for one list has become an order for all of them. The duty is done to the letter from that day, by someone who looks at you as at a stranger.',
     },
   ],
 }
@@ -216,7 +249,7 @@ const dragonsShare: EventTemplate = {
       label: 'Pass the hat round the crew',
       effects: [loyalty('officer', -1)],
       result:
-        'The crew subscribe, having been given to understand that they wished to. {dragon} is delighted with a rather smaller chain. {officer}, who put in a week’s pay, is heard to say that the dragon is better paid than its officers.',
+        'The crew subscribe, having been given to understand that they wished to. {dragon} is delighted with a rather smaller chain. {officer}, who put in a week’s pay, is heard to say that in this covert the dragon is better paid than its officers, and means it.',
     },
     {
       id: 'crown',
@@ -235,9 +268,9 @@ const sunningRock: EventTemplate = {
   title: 'The Sunning Rock',
   body:
     'There is one good rock in the clearing, and {b} has taken to lying on it. {a} had it first, and has said so. The two captains have each explained to you, separately and at length, why the other dragon is in the wrong.',
-  ...staged((s) => {
+  ...staged((s, pick) => {
     const [a, b] = sound(s)
-    return a && b ? { a: a.id, b: b.id } : null
+    return a && b && hands(s).length ? { a: a.id, b: b.id, officer: pick(hands(s)).id } : null
   }),
   options: [
     {
@@ -245,7 +278,7 @@ const sunningRock: EventTemplate = {
       label: 'Give the rock to {a}',
       effects: [mend('b', 3)],
       result:
-        '{a} takes possession with dignity. {b} says that it did not want the rock, has never wanted the rock, and will not be flying anywhere this week, thank you.',
+        '{a} takes possession with dignity. {b} says that it did not want the rock, has never wanted the rock, and will not be flying anywhere for the present, thank you.',
     },
     {
       id: 'b',
@@ -256,11 +289,10 @@ const sunningRock: EventTemplate = {
     },
     {
       id: 'second',
-      label: 'Have a second rock hauled up',
-      needs: { coin: 15 },
-      effects: [coin(-15)],
+      label: 'Have the crew haul up a second rock',
+      effects: [loyalty('officer', -1)],
       result:
-        'Eight men, a team of oxen and fifteen guineas bring a boulder up from the quarry. Both dragons inspect it and agree, for once, that it is the inferior rock. Each now wants the old one on principle, but they take turns.',
+        'Eight men and a team of oxen bring a boulder up from the quarry, with {officer} in charge and, by the end, in the traces. Both dragons inspect it and agree, for once, that it is the inferior rock; they take turns on the old one. {officer} has a strained back and a settled opinion of commanders who spend their officers on a dragon’s whim.',
     },
   ],
 }
@@ -310,26 +342,22 @@ const passedOver: EventTemplate = {
   ),
   options: [
     {
-      id: 'dinner',
-      label: 'Stand a dinner in Dover',
-      needs: { coin: 10 },
-      effects: [coin(-10), loyalty('officer', 1)],
-      result:
-        'It takes a goose, two bottles and most of an evening, but {officer} is brought to say it all out loud, and is the better for it. So, on the whole, are you.',
-    },
-    {
       id: 'mention',
-      label: 'Give away the credit this month',
-      effects: [record('officer', 1, 'Commended for the conduct of the patrols'), renown(-1)],
+      label: 'Give away the credit',
+      effects: [
+        record('officer', 1, 'Commended for the conduct of the patrols'),
+        loyalty('officer', 1),
+        renown(-2),
+      ],
       result:
-        'Your next report gives {officer} the credit for a month of clean patrols, some of which was yours. It reads well in London. It is observed there that the commander appears to have done rather little.',
+        'Your next report gives {officer} the credit for a season of clean patrols, some of which was yours. It reads well in London, where it is observed that the commander appears to have done rather little. {officer} reads the copy twice, and the ensigns find that they may walk past again.',
     },
     {
       id: 'queue',
       label: 'Say that a list is not a queue',
       effects: [loyalty('officer', -1)],
       result:
-        'You say that eggs go where the covert’s interest lies, and that sulking is not a qualification. {officer} says ‘Sir’. The logs continue to be kept to the letter.',
+        'You say that eggs go where the covert’s interest lies, and that sulking is not a qualification. {officer} says ‘Sir’. The logs continue to be kept to the letter, by an officer who has begun to wonder aloud what a berth elsewhere would be like.',
     },
   ],
 }
@@ -339,7 +367,7 @@ const sneeze: EventTemplate = {
   category: 'covert',
   title: 'A Sneeze in the Clearing',
   body:
-    '{dragon} has a cold, and a dragon’s cold can be heard in the next parish. The surgeon wants a week of rest and hot mash. {dragon} wants it understood that there is nothing whatever the matter, and sneezes a bucket off its hook in saying so.',
+    '{dragon} has a cold, and a dragon’s cold can be heard in the next parish. The surgeon wants rest and hot mash. {dragon} wants it understood that there is nothing whatever the matter, and sneezes a bucket off its hook in saying so.',
   ...staged((s, pick) => (sound(s).length ? { ...people('harcourt'), dragon: pick(sound(s)).id } : null)),
   options: [
     {
@@ -347,15 +375,14 @@ const sneeze: EventTemplate = {
       label: 'Rest the dragon',
       effects: [mend('dragon', 3)],
       result:
-        '{dragon} submits to a week of mash with the air of a martyr and the appetite of two. The patrols must wait.',
+        '{dragon} submits to hot mash with the air of a martyr and the appetite of two. The patrols must wait until the surgeon says otherwise.',
     },
     {
-      id: 'physician',
-      label: 'Send to London for the physician',
-      needs: { coin: 15 },
-      effects: [coin(-15)],
+      id: 'fly',
+      label: 'Take the dragon at its word',
+      effects: [renown(-2)],
       result:
-        'The Corps physician comes down post, charges fifteen guineas, and prescribes a mustard plaster the size of a mainsail. {dragon} is cured overnight, chiefly from a wish not to be given another.',
+        '{dragon} flies the patrol and sneezes over Dover from two hundred feet, to the lasting injury of a market-day. The mayor has written to the Admiralty, and the Admiralty has written to you. {dragon} maintains that it was dust.',
     },
     {
       id: 'cordial',
@@ -385,21 +412,21 @@ const wager: EventTemplate = {
       label: 'Punish it as it deserves',
       effects: [loyalty('officer', -1), renown(1)],
       result:
-        'A month of harness-cleaning and no flying. The post-captain reports that the Corps keeps better discipline than he had been led to believe. {officer} takes it well on the whole, and badly in particular.',
+        'Harness-cleaning and the dawn watch until further notice. The post-captain reports that the Corps keeps better discipline than he had been led to believe. {officer} takes it well on the whole and badly in particular, and tells the other ensigns that nerve is not wanted here.',
     },
     {
       id: 'laugh',
       label: 'Laugh, and let it go',
       effects: [loyalty('officer', 1), renown(-1)],
       result:
-        'You say that you did worse at that age, which is true. {officer} would now follow you anywhere. The post-captain dines out on the Corps’ notion of discipline for a fortnight.',
+        'You say that you did worse at that age, which is true. {officer} would now follow you anywhere. The post-captain dines out on the Corps’ notion of discipline all season.',
     },
     {
       id: 'log',
       label: 'Punish the folly, and log the nerve',
       effects: [record('officer', 1, 'Walked a dragon’s back in flight, for sixpence'), loyalty('officer', -1)],
       result:
-        'A month of harness-cleaning, and a line in the covert’s log that a board will read with some interest. {officer} cannot decide whether to be aggrieved or flattered, and settles on aggrieved.',
+        'Harness-cleaning until further notice, and a line in the covert’s log that a board will read with some interest. {officer} cannot decide whether to be aggrieved or flattered, settles on aggrieved, and stays so.',
     },
   ],
 }
@@ -409,19 +436,20 @@ const lochLaggan: EventTemplate = {
   category: 'covert',
   title: 'A Place at Loch Laggan',
   body:
-    'The training-master at Loch Laggan has one place open on the formation course: six weeks of signals, harness-work and being shouted at by a dragon older than the Union. The Admiralty does not pay the travelling. {officer} has left the notice on your desk, twice.',
-  ...staged(
-    (s, pick) => (freeHands(s).length ? { ...people('pike', 'fane'), officer: pick(freeHands(s)).id } : null),
-    (s) => s.dragons.length > 0,
+    'The training-master at Loch Laggan has one place open on the formation course: signals, harness-work and being shouted at by a dragon older than the Union. The Admiralty does not pay the travelling, and it is four hundred miles. {officer} has left the notice on your desk, twice.',
+  ...staged((s, pick) =>
+    freeHands(s).length && sound(s).length
+      ? { ...people('pike', 'fane'), officer: pick(freeHands(s)).id, dragon: pick(sound(s)).id }
+      : null,
   ),
   options: [
     {
-      id: 'pay',
-      label: 'Pay {officer}’s way north',
-      needs: { coin: 15 },
-      effects: [coin(-15), record('officer', 1, 'Passed the formation course at Loch Laggan')],
+      id: 'fly',
+      label: 'Send {officer} north on {dragon}',
+      needs: { freeDragon: true },
+      effects: [record('officer', 1, 'Passed the formation course at Loch Laggan'), mend('dragon', 3)],
       result:
-        '{officer} goes north by the mail and comes back with a certificate, a Scots cold, and a way of looking at your formation-flying that you could do without.',
+        '{dragon} carries {officer} to Scotland and comes home alone, blown, chilled, and of the opinion that it is not a stage-coach. It will want rest and mutton before it is fit for anything. {officer} follows by the mail with a certificate and a way of looking at your formation-flying that you could do without.',
     },
     {
       id: 'pike',
@@ -429,14 +457,14 @@ const lochLaggan: EventTemplate = {
       needs: { tierAtLeast: { figure: 'pike', tier: 1 } },
       effects: [tier('pike', -1), record('officer', 1, 'Passed the formation course at Loch Laggan')],
       result:
-        '{pike}’s courier is going that way and takes a passenger. He does not refuse you; he observes merely that his wing is not a stage-coach, and you understand that you have had your one ride. {officer} passes the course.',
+        '{pike}’s courier is going that way and takes a passenger. {pike} does not refuse you; he observes merely that his wing is not a stage-coach, and you understand that you have had your one ride. {officer} passes the course.',
     },
     {
       id: 'keep',
       label: 'Keep {officer} at the covert',
       effects: [loyalty('officer', -1)],
-      result: 
-        'The place goes to one of {fane}’s officers, as places do. {officer} takes the notice down again, and is some days in forgetting it.',
+      result:
+        'The place goes to one of {fane}’s officers, as places do. {officer} takes the notice down again, and remarks to the mess that in Kent they send their people north.',
     },
   ],
 }
@@ -461,21 +489,21 @@ const presented: EventTemplate = {
       label: 'Present {a}',
       effects: [record('a', 1, 'Presented to the Duke of York'), loyalty('b', -1)],
       result:
-        'His Royal Highness asks {a} two questions about harness and appears to listen to one of the answers. It is enough. {b} holds the horses, and blacks no more boots for anybody.',
+        'His Royal Highness asks {a} two questions about harness and appears to listen to one of the answers. It is enough. {b} holds the horses, having learnt which of the two you rate the higher, and blacks no more boots for anybody.',
     },
     {
       id: 'b',
       label: 'Present {b}',
       effects: [record('b', 1, 'Presented to the Duke of York'), loyalty('a', -1)],
       result:
-        'His Royal Highness tells {b} that he once saw a dragon at Windsor, and is told that it must have been very fine. It is enough. {a} holds the horses, and has opinions about it.',
+        'His Royal Highness tells {b} that he once saw a dragon at Windsor, and is told that it must have been very fine. It is enough. {a} holds the horses, and has opinions about it which the mess has now heard in full.',
     },
     {
       id: 'neither',
       label: 'Present the covert, and no one name',
       effects: [renown(2), loyalty('a', -1), loyalty('b', -1)],
       result:
-        'You say that every officer of the covert does a captain’s duty, and the Duke says it is a very proper sentiment. It is repeated to your credit. {a} and {b} agree, for the first time this month, about something.',
+        'You say that every officer of the covert does a captain’s duty, and the Duke says it is a very proper sentiment. It is repeated to your credit. {a} and {b} agree, for the first time this season, about something, and it is you.',
     },
   ],
 }
@@ -505,14 +533,6 @@ const inspects: EventTemplate = {
       effects: [mend('dragon', 3)],
       result: 
         'The matter passes off, and {barham} drives home no worse disposed than he came. {dragon} is another matter: it was only asking, nobody ever explains anything, and it does not feel in the least like flying.',
-    },
-    {
-      id: 'madeira',
-      label: 'Smooth it over with the good Madeira',
-      needs: { coin: 10 },
-      effects: [coin(-10)],
-      result:
-        'You explain to {barham} that dragons are literal creatures, and to {dragon}, later, what a patron is. ‘Then he pays for the sheep?’ says {dragon}. ‘He might have said so.’ The Madeira was the last of the case.',
     },
   ],
 }
@@ -554,14 +574,6 @@ const runaway: EventTemplate = {
         'The saddler complains to the magistrate, the magistrate to the Admiralty, and the complaint comes to rest with {wetherby}, who can find no form for a girl who has enlisted herself. The new ensign sleeps in the harness-loft and already has the ground crew doing as they are told.',
     },
     {
-      id: 'indentures',
-      label: 'Buy out her indentures',
-      needs: { coin: 10 },
-      effects: [tabitha, coin(-10)],
-      result: 
-        'Ten guineas buys out the saddler’s objections and his goodwill besides. The new ensign is entered on the books in the regular way, and {dragon} has new girth-straps by the end of the week.',
-    },
-    {
       id: 'home',
       label: 'Send her home on the carrier’s cart',
       effects: [loyalty('officer', -1)],
@@ -591,7 +603,7 @@ const affair: EventTemplate = {
       label: 'Take {a}’s part',
       effects: [loyalty('a', 1), loyalty('b', -1)],
       result:
-        'You hear both and find for {a}. {b} apologises, as ordered, in eleven words, and has plainly kept a good many more in reserve.',
+        'You hear both and find for {a}. {b} apologises, as ordered, in eleven words, and has plainly kept a good many more in reserve for you.',
     },
     {
       id: 'b',
@@ -603,7 +615,7 @@ const affair: EventTemplate = {
     {
       id: 'fists',
       label: 'Let them settle it with fists',
-      effects: [renown(-1)],
+      effects: [renown(-2)],
       result:
         'It lasts four minutes behind the feeding-pens and ends in a draw and a shared bucket of water. They are friends by dinner. A neighbouring squire saw the whole of it from his gig, and the county now knows how the Corps settles its differences.',
     },
@@ -613,25 +625,28 @@ const affair: EventTemplate = {
 const beforeTheBoard: EventTemplate = {
   id: 'before-the-board',
   category: 'covert',
-  title: 'A Fortnight Before the List',
+  title: 'The List Draws Near',
   weight: 2,
   body:
     'The list is near, and {officer} is the name most likely to go up from this covert. The board will see a coat, a bow and a record, in about that order. There is still time to improve one of them.',
   ...staged(
     (s, pick) => {
       const ranked = [...freeHands(s)].sort((x, y) => y.record - x.record)
-      return ranked.length && sound(s).length ? { officer: ranked[0].id, dragon: pick(sound(s)).id } : null
+      const patrons = s.figures.filter((f) => f.role === 'patron').sort((x, y) => y.tier - x.tier)
+      return ranked.length && sound(s).length
+        ? { officer: ranked[0].id, dragon: pick(sound(s)).id, patron: patrons[0].id }
+        : null
     },
     (s) => listWithin(s, 4),
   ),
   options: [
     {
-      id: 'coat',
-      label: 'Buy a coat and a dancing-master',
-      needs: { coin: 15 },
-      effects: [coin(-15), edge(1)],
+      id: 'dinner',
+      label: 'Ask {patron} to have {officer} to dine',
+      needs: { tierAtLeast: { figure: 'patron', tier: 1 } },
+      effects: [tier('patron', -1), edge(1)],
       result:
-        'Fifteen guineas go to a Dover tailor and a Frenchman who teaches bowing. {officer} can now enter a room without looking for the harness-rings, and the board will notice.',
+        '{patron} gives a dinner at which {officer} is placed beside a commissioner’s wife and talked of as a coming name. It answers very well. {patron} lets you know afterwards that a dinner-table is not a recruiting-office, and that the favour is not one to be asked every season.',
     },
     {
       id: 'seen',
@@ -644,8 +659,86 @@ const beforeTheBoard: EventTemplate = {
       id: 'record',
       label: 'Let the record speak',
       effects: [loyalty('officer', -1)],
-      result: 
-        'You tell {officer} that a board worth standing before will know a good officer when it sees one. {officer} would like to believe it, and would have liked the coat better.',
+      result:
+        'You tell {officer} that a board worth standing before will know a good officer when it sees one. {officer} would like to believe it, and observes to the mess that other commanders think their candidates worth some trouble.',
+    },
+  ],
+}
+
+const crewChief: EventTemplate = {
+  id: 'crew-chiefs-word',
+  once: true,
+  category: 'covert',
+  title: 'The Harness-Master’s Word',
+  weight: 12,
+  body:
+    'The old harness-master, who has kept this clearing under four commanders, stops you by the shed. It was never the French that emptied a covert, he says: an officer slighted twice asks for the transfer form, and one well used will stay through three bad winters. He adds, looking at a buckle, that {officer} has been passed over for the dawn patrol again.',
+  ...staged(
+    (s) => {
+      const crew = [...hands(s)].sort((x, y) => x.loyalty - y.loyalty)
+      return crew.length ? { officer: crew[0].id } : null
+    },
+    (s) => s.dragons.length > 0 && ((s.turn >= 4 && s.turn <= 14) || hands(s).some((o) => o.loyalty < 0)),
+  ),
+  options: [
+    {
+      id: 'trust',
+      label: 'Give {officer} the dawn patrol',
+      effects: [loyalty('officer', 1), renown(-1)],
+      result:
+        '{officer} takes out the dawn patrol and brings it home ten minutes late, with every sail counted twice. The Admiralty notes the ten minutes. {officer} notes that the commander was watching, and goes about the clearing like someone who means to stay.',
+    },
+    {
+      id: 'merit',
+      label: 'Say that patrols go by merit',
+      effects: [loyalty('officer', -1), renown(1)],
+      result:
+        'The patrol goes to whoever flies it best, and is flown to the minute. {officer} hears of the conversation, as officers do, and is correct with you and nothing more. The harness-master mentions that the last commander left a ream of transfer forms in the shed, should they be wanted.',
+    },
+  ],
+}
+
+const berthElsewhere: EventTemplate = {
+  id: 'berth-elsewhere',
+  category: 'covert',
+  title: 'A Berth Elsewhere',
+  body:
+    '{officer} has been offered a place at the Admiralty signal-station at Dover: a dry bed, a seat indoors, and promotion without being shot at. The offer was arranged by {foe}, who has no interest in {officer} whatever and a great deal in the gap it would leave. {officer} knows this, and is tempted all the same.',
+  ...staged(
+    (s, pick) => {
+      const foes = s.figures.filter((f) => f.tier <= -2 && f.id !== 'fane')
+      if (!foes.length) return null
+      const foe = pick(foes).id
+      const officers = freeHands(s).filter((o) => o.kinOf !== foe)
+      return officers.length ? { foe, officer: pick(officers).id } : null
+    },
+    (s) => s.dragons.length > 0,
+  ),
+  options: [
+    {
+      id: 'go',
+      label: 'Let {officer} go',
+      effects: [leave('officer')],
+      result:
+        '{officer} goes down to Dover with your letter of character, and is sorry, and goes. {foe} asks after the covert at dinner, very kindly, and whether it does not find itself a little short-handed.',
+    },
+    {
+      id: 'outbid',
+      label: 'Give {officer} a reason to stay',
+      effects: [
+        loyalty('officer', 1),
+        record('officer', 1, 'Commended by name to the Admiralty'),
+        renown(-3),
+      ],
+      result:
+        'You write {officer} into your next despatch for work that was partly your own, and say before the mess that the covert cannot do without its best. The signal-station is declined. The Admiralty observes that the commander’s share of the work seems to be shrinking; {foe} had hoped for a gap, and must be content with that.',
+    },
+    {
+      id: 'forbid',
+      label: 'Refuse to sign the release',
+      effects: [loyalty('officer', -1), renown(-1)],
+      result:
+        'You remind {officer} that nobody leaves a covert without the commander’s hand to it. {officer} stays, and makes no secret that it is the signature and not the commander that keeps an officer here. {foe} tells the story at the Admiralty as an instance of how you hold your people.',
     },
   ],
 }
@@ -667,4 +760,7 @@ export const COVERT: EventTemplate[] = [
   runaway,
   affair,
   beforeTheBoard,
+  crewChief,
+  berthElsewhere,
+  oneListOnly,
 ]

@@ -3,6 +3,7 @@ import type { GameState, OrderTemplate } from '../types'
 
 const pair = (s: GameState) => s.dragons.length >= 2
 const fighter = (s: GameState) => s.dragons.some((d) => POWER[d.breed] >= 2)
+const unflown = (title: string) => (s: GameState) => !s.chronicle.some((line) => line.includes(`: ${title}, `))
 const weight = (n: number) => (s: GameState) => pair(s) && s.dragons.reduce((sum, d) => sum + POWER[d.breed], 0) >= n
 
 export const ALL_ORDERS: OrderTemplate[] = [
@@ -61,7 +62,7 @@ export const ALL_ORDERS: OrderTemplate[] = [
     id: 'signals',
     title: 'Signals for the Blockade',
     body:
-      'Fresh orders must be carried out to the squadron off Ushant and put on the flagship’s deck, in a rising sea, with her topmen watching. There is some danger in it, and a great deal of salt water.',
+      'Fresh orders must be carried out to the squadron off Ushant and lowered to the flagship’s quarterdeck, in a rising sea, with her topmen watching. There is some danger in it, and a great deal of salt water.',
     asker: 'admiralty',
     difficulty: 2,
     stakes: 'wounds',
@@ -70,7 +71,7 @@ export const ALL_ORDERS: OrderTemplate[] = [
     awayTurns: 2,
     notable: true,
     success:
-      '{dragon} came down on a pitching quarterdeck as neatly as a gull and was cheered by the watch. The Admiral sent back his thanks and a ham.',
+      '{dragon} held over a pitching quarterdeck as steadily as a gull while the bag went down on a line, and was cheered by the watch. The Admiral sent back his thanks and a ham.',
     failure:
       'The flagship’s deck was not where it had been a moment before. The orders went aboard wet, by boat, and {dragon} came home with a mizzen-stay’s mark across one wing.',
   },
@@ -130,7 +131,7 @@ export const ALL_ORDERS: OrderTemplate[] = [
     id: 'battery',
     title: 'The Battery at Boulogne',
     body:
-      'The Admiralty wants the new battery above Boulogne counted gun by gun, from closer than anyone would choose. The gunners there have had a good deal of practice at dragons, and an officer may not come back from it.',
+      'The Admiralty wants the battery above Boulogne counted gun by gun, from closer than anyone would choose. The gunners there have had a good deal of practice at dragons, and an officer may not come back from it.',
     asker: 'admiralty',
     difficulty: 3,
     stakes: 'officer',
@@ -211,13 +212,13 @@ export const ALL_ORDERS: OrderTemplate[] = [
     success:
       'Every ship came in. Two French dragons looked at the convoy off the Dogger, looked at {dragon}, and went home, and the timber merchants have voted the covert a piece of plate.',
     failure:
-      'A French heavyweight found the convoy before {dragon} did. Three ships were burnt, and it was a long way home over grey water with the harness in ribbons.',
+      'A French heavyweight found the convoy before {dragon} did. Three ships were burnt in sight of the escort, and the timber merchants have written to the Admiralty at some length.',
   },
   {
     id: 'decoy',
     title: 'The Fire-Breather at Cherbourg',
     body:
-      'The French have brought a fire-breather to Cherbourg. The Admiralty wants something small and fast to tempt it out over the squadron’s guns. It is asking you to bait a trap with a dragon, and the dragon may not come back.',
+      'The French have brought a fire-breather to Cherbourg. The Admiralty wants a dragon to show itself off the mole and tempt the creature out over the squadron’s guns. It is asking you to bait a trap with a dragon, and the dragon may not come back.',
     asker: 'admiralty',
     difficulty: 4,
     stakes: 'dragon',
@@ -246,7 +247,7 @@ export const ALL_ORDERS: OrderTemplate[] = [
     success:
       'The French went back into Brest with two of the line the fewer. {dragon} kept their boarders off the flagship’s tops for three hours, and the Admiral’s despatch names the covert twice.',
     failure:
-      'The French dragons broke through over the van, and the fleet drew off at dusk with nothing settled. {dragon} came home on the third day, flying low and very slowly.',
+      'The French dragons broke through over the van, and the fleet drew off at dusk with nothing settled. What came home came on the third day, flying low and very slowly.',
   },
   {
     id: 'mails',
@@ -294,6 +295,7 @@ export const ALL_ORDERS: OrderTemplate[] = [
     minPower: 1,
     awayTurns: 1,
     notable: true,
+    when: unflown('A Prisoner for the Tower'),
     success:
       'The engineer was handed over at the Tower in good order, having tried the buckles of his harness only once. He complimented {dragon} on a smooth passage, and {dragon} was gracious about it.',
     failure:
@@ -345,6 +347,7 @@ export const ALL_ORDERS: OrderTemplate[] = [
     minPower: 1,
     awayTurns: 1,
     notable: false,
+    when: unflown('A Bishop for Yorkshire'),
     success:
       'The bishop was delivered in time for dinner and preached on Sunday upon the wings of the morning. {asker} is delighted, and {dragon} has been blessed, which it took as no more than its due.',
     failure:
@@ -354,7 +357,7 @@ export const ALL_ORDERS: OrderTemplate[] = [
     id: 'elopement',
     title: 'A Runaway Match',
     body:
-      'A ward of {asker}’s left for Gretna Green at four this morning with a half-pay captain of Marines. A post-chaise has nine hours’ start; a dragon, it is pointed out, does not stop to change horses.',
+      '{asker} is guardian to several young ladies of fortune, and one of them left for Gretna Green at four this morning with a half-pay captain of Marines. A post-chaise has nine hours’ start; a dragon, it is pointed out, does not stop to change horses.',
     asker: 'patron',
     difficulty: 2,
     stakes: 'wounds',
@@ -362,6 +365,7 @@ export const ALL_ORDERS: OrderTemplate[] = [
     minPower: 1,
     awayTurns: 1,
     notable: false,
+    when: unflown('A Runaway Match'),
     success:
       'The chaise was overtaken at Boroughbridge, the horses declining to go any further once {dragon} had landed in the road. The young lady has been restored to {asker}, in a temper.',
     failure:
@@ -388,7 +392,7 @@ export const ALL_ORDERS: OrderTemplate[] = [
     id: 'privateer',
     title: 'A Private Quarrel',
     body:
-      'The St Malo privateer Belle Hélène has taken two cargoes in which {asker} had an interest, and a third sails on Friday. It is felt that a fighting dragon might be discouraging. The privateer mounts twelve guns, and an officer could be killed.',
+      'A St Malo privateer has taken two cargoes in which {asker} had an interest, and a third sails on Friday. It is felt that a fighting dragon might be discouraging. The privateer mounts twelve guns, and an officer could be killed.',
     asker: 'patron',
     difficulty: 3,
     stakes: 'officer',
@@ -398,9 +402,9 @@ export const ALL_ORDERS: OrderTemplate[] = [
     notable: true,
     when: fighter,
     success:
-      'The Belle Hélène lost a mainmast to {dragon} off the Casquets and struck to a passing sloop. {asker} is satisfied, and the third cargo sailed unmolested.',
+      'The privateer lost a mainmast to {dragon} off the Casquets and struck to a passing sloop. {asker} is satisfied, and the third cargo sailed unmolested.',
     failure:
-      'The Belle Hélène was handled by a seaman, who kept the guns bearing and the tops full of marksmen. {dragon} was beaten off, and {asker}’s third cargo is now in St Malo.',
+      'The privateer was handled by a seaman, who kept the guns bearing and the tops full of marksmen. {dragon} was beaten off, and {asker}’s third cargo is now in St Malo.',
   },
   {
     id: 'strongbox',
@@ -414,6 +418,7 @@ export const ALL_ORDERS: OrderTemplate[] = [
     minPower: 1,
     awayTurns: 3,
     notable: false,
+    when: unflown('The Hamburg Box'),
     success:
       'The box came out of Hamburg a day ahead of the French and went straight into a bank vault, unopened. {asker} has not said what is in it, and has said thank you in a way that suggests a great deal.',
     failure:
@@ -431,6 +436,7 @@ export const ALL_ORDERS: OrderTemplate[] = [
     minPower: 1,
     awayTurns: 1,
     notable: false,
+    when: unflown('A Wager at Newmarket'),
     success:
       '{dragon} was back on the Heath with the York postmark before the horse had been rubbed down. {asker} is five hundred guineas the richer and has sent {dragon} an ox.',
     failure:
