@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { BREED_NAMES, standingRead, type Ending, type GameState } from '../game'
+  import type { Ending, GameState } from '../game'
   import BreedMark from './BreedMark.svelte'
+  import Changes from './Changes.svelte'
   import Seal from './Seal.svelte'
   import { game } from './store.svelte'
-  import { captainOf } from './words'
 
   let { s }: { s: GameState } = $props()
 
@@ -29,48 +29,48 @@
   }
 
   let e = $derived(ENDINGS[s.ending ?? 'relieved'])
-  let goal = $derived(standingRead(s).goal)
+  let told = $derived(new Set(s.reports.map((r) => `${r.title}: ${r.text}`)))
+  let opening = $derived(s.epilogue[0])
+  let rest = $derived(s.epilogue.slice(1).filter((p) => !told.has(p)))
 </script>
 
-<main class="column end">
+<main class="column end {s.ending}">
   <article class="paper card official arrive">
-    <span class="stamp"><Seal size={64} kind={e.good ? 'wax' : 'pitch'} mark /></span>
+    <span class="stamp"><Seal size={72} kind={e.good ? 'wax' : 'pitch'} mark /></span>
     <p class="caps over">{e.over}</p>
     <hr class="rule" />
-    <h1 class="display">{e.title}</h1>
+    <h1 class="display" tabindex="-1" data-head>{e.title}</h1>
     <p class="line">{e.line}</p>
+    {#if opening}
+      <p class="tally">{opening}</p>
+    {/if}
 
-    <p class="tally">
-      Turn {s.turn}. Renown <b>{s.renown}</b> of {goal}, with <b>{Math.ceil(s.expectation)}</b> expected of you.
-    </p>
+    {#if s.reports.length}
+      <section class="last">
+        <h2 class="caps">The last reports</h2>
+        {#each s.reports as r, i (i)}
+          <div class="report">
+            <h3 class="display">{r.title}</h3>
+            <p>{r.text}</p>
+            <Changes changes={r.changes} />
+          </div>
+        {/each}
+      </section>
+    {/if}
 
-    {#if s.epilogue.length}
-      <div class="epilogue">
-        {#each s.epilogue as p, i (i)}
+    {#if rest.length}
+      <section class="epilogue">
+        <h2 class="caps">How it stood at the end</h2>
+        {#if s.dragons.length}
+          <p class="marks" aria-hidden="true">
+            {#each s.dragons as d (d.id)}
+              <BreedMark breed={d.breed} size={44} />
+            {/each}
+          </p>
+        {/if}
+        {#each rest as p, i (i)}
           <p>{p}</p>
         {/each}
-      </div>
-    {/if}
-
-    {#if s.dragons.length}
-      <ul class="wing">
-        {#each s.dragons as d (d.id)}
-          <li>
-            <BreedMark breed={d.breed} size={34} />
-            <span><b>{d.name}</b>, {BREED_NAMES[d.breed]}; Captain {captainOf(d, s.officers)?.name ?? 'none'}</span>
-          </li>
-        {/each}
-      </ul>
-    {/if}
-
-    {#if s.chronicle.length}
-      <section class="chronicle">
-        <h2 class="caps">The chronicle of the mission</h2>
-        <ol>
-          {#each s.chronicle as entry, i (i)}
-            <li>{entry}</li>
-          {/each}
-        </ol>
       </section>
     {/if}
 
@@ -78,6 +78,17 @@
       <button class="btn" onclick={() => game.begin()}>New mission</button>
       <button class="btn quiet" onclick={() => (game.screen = 'title')}>Title page</button>
     </div>
+
+    {#if s.chronicle.length}
+      <details class="chronicle">
+        <summary class="caps">The chronicle of the mission ({s.chronicle.length})</summary>
+        <ol>
+          {#each s.chronicle as entry, i (i)}
+            <li>{entry}</li>
+          {/each}
+        </ol>
+      </details>
+    {/if}
   </article>
 </main>
 
@@ -88,6 +99,13 @@
   .card {
     padding-top: 26px;
   }
+  .relieved .card,
+  .wing-lost .card {
+    border-top: 6px solid var(--pitch);
+  }
+  .promoted .card {
+    border-top: 6px solid var(--wax);
+  }
   .over {
     text-align: center;
     font-size: 1rem;
@@ -97,15 +115,16 @@
   }
   .stamp {
     position: absolute;
-    right: 8px;
-    top: 6px;
-    animation: stamp 0.4s 0.3s cubic-bezier(0.3, 1.3, 0.5, 1) both;
+    right: 6px;
+    top: 8px;
+    animation: stamp 0.45s 0.5s cubic-bezier(0.3, 1.3, 0.5, 1) both;
   }
   h1 {
     font-size: var(--step-4);
     line-height: 1;
-    margin: 20px 0 10px;
+    margin: 30px 0 10px;
     text-wrap: balance;
+    animation: land 0.5s 0.15s ease-out both;
   }
   .line {
     font-size: var(--step-1);
@@ -114,40 +133,72 @@
   }
   .tally {
     margin-top: 14px;
-    padding: 8px 0;
+    padding: 10px 0;
     border-block: 1px solid var(--rule);
-    font-size: 0.94rem;
   }
-  .epilogue {
-    margin-top: 14px;
-    display: grid;
-    gap: 0.6em;
+  section {
+    margin-top: 20px;
   }
-  .wing {
-    margin-top: 14px;
-    display: grid;
-    gap: 6px;
-    font-size: 0.94rem;
-  }
-  .wing li {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .chronicle {
-    margin-top: 22px;
-  }
-  .chronicle h2 {
+  h2 {
     font-size: 1.05rem;
+    font-weight: 400;
     letter-spacing: 0.1em;
     text-align: center;
     padding-bottom: 6px;
     border-bottom: 3px double var(--ink);
   }
+  .report {
+    padding: 10px 0 12px;
+    border-bottom: 1px solid var(--rule);
+    display: grid;
+    gap: 4px;
+  }
+  .report h3 {
+    font-size: var(--step-1);
+  }
+  .report p {
+    font-size: 0.94rem;
+    line-height: 1.5;
+  }
+  .epilogue {
+    display: grid;
+    gap: 0.6em;
+  }
+  .epilogue p {
+    font-size: 0.96rem;
+  }
+  .marks {
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    gap: 10px;
+    padding-top: 6px;
+  }
+  .options {
+    margin-top: 22px;
+  }
+  .chronicle {
+    margin-top: 14px;
+  }
+  .chronicle summary {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 1rem;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    text-decoration-thickness: 1px;
+    list-style: none;
+  }
+  .chronicle summary::-webkit-details-marker {
+    display: none;
+  }
   .chronicle ol {
-    margin-top: 8px;
     font-size: 0.94rem;
     line-height: 1.45;
+    border-top: 1px solid var(--ink);
   }
   .chronicle li {
     padding: 6px 0;

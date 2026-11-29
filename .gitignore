@@ -28,3 +28,6 @@ dist-ssr
 
 # Playwright MCP browser session data
 .playwright-mcp/
+
+# Playtest captures; the current screens live in docs/screens
+docs/playtest/

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Figure, GameState } from '../game'
+  import { figureRead, type Figure, type GameState } from '../game'
   import Seal from './Seal.svelte'
   import Sheet from './Sheet.svelte'
   import TierScale from './TierScale.svelte'
@@ -17,7 +17,7 @@
 
 <Sheet title="The people" {onclose}>
   <p class="intro">
-    Where each of them stands with you, and so what each will do. Nobody on this ladder acts by chance.
+    Where each of them stands with you, and so exactly what each will do. Nobody on this ladder acts by chance.
   </p>
 
   <ol class="ladder" aria-label="The standing scale, from +3 down to −3">
@@ -54,11 +54,13 @@
       <section class="group">
         <h2 class="caps">{ROLES[g.role]}</h2>
         {#each g.people as f (f.id)}
+          {@const read = figureRead(s, f.id)}
           <article class="person" id="figure-{f.id}">
             <h3 class="display">{f.name}</h3>
             <p class="title">{f.title}</p>
             <TierScale tier={f.tier} strained={f.strained} />
-            <p class="meaning"><b>{signed(f.tier)}.</b> {TIER_WORDS[f.tier].long}</p>
+            <p class="meaning"><b>{signed(f.tier)}.</b> {read.meaning}</p>
+            <p class="at-list"><span class="caps">At a list</span> {read.atList}</p>
             {#if f.strained}
               <p class="strain">
                 <Seal size={22} cracked />
@@ -133,9 +135,6 @@
     line-height: 1.35;
     color: var(--ink-soft);
   }
-  .empty .means {
-    opacity: 0.75;
-  }
   .who {
     display: flex;
     flex-wrap: wrap;
@@ -193,6 +192,18 @@
   .meaning {
     margin-top: 8px;
     line-height: 1.4;
+  }
+  .at-list {
+    margin-top: 6px;
+    padding: 7px 10px 8px;
+    font-size: 0.92rem;
+    line-height: 1.42;
+    background: var(--rule-faint);
+    border-left: 3px solid var(--ink);
+  }
+  .at-list .caps {
+    display: block;
+    color: var(--ink-soft);
   }
   .strain {
     display: flex;

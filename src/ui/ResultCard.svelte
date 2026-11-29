@@ -13,7 +13,7 @@
   <article class="paper card result">
     <span class="stamp"><Seal size={54} mark /></span>
     <p class="caps head">What came of it</p>
-    <h1 class="card-title">{r.title}</h1>
+    <h1 class="card-title" tabindex="-1" data-head>{r.title}</h1>
     <div class="card-body">
       {#each paragraphs(r.text) as p, i (i)}
         <p>{p}</p>

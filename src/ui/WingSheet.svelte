@@ -1,9 +1,8 @@
 <script lang="ts">
-  import { BREED_NAMES, type GameState, type Officer } from '../game'
+  import { breedView, BREED_NAMES, dragonStatus, type GameState, type Officer } from '../game'
   import BreedMark from './BreedMark.svelte'
   import Sheet from './Sheet.svelte'
-  import { game } from './store.svelte'
-  import { captainOf, condition, RANKS, signed } from './words'
+    import { captainOf, RANKS, signed, statusText } from './words'
 
   let { s, onclose }: { s: GameState; onclose: () => void } = $props()
 
@@ -13,27 +12,24 @@
   const dragonName = (id: string | null) => s.dragons.find((d) => d.id === id)?.name
   const kin = (o: Officer) => s.figures.find((f) => f.id === o.kinOf)?.name
   const flies = (o: Officer) => s.dragons.find((d) => d.captainId === o.id)?.name
-
-  function toTitle() {
-    onclose()
-    game.screen = 'title'
-  }
 </script>
 
 <Sheet title="The wing" {onclose}>
   <section>
     <h2 class="caps">Dragons</h2>
     {#each s.dragons as d (d.id)}
-      {@const c = condition(d, s.turn)}
+      {@const c = dragonStatus(s, d.id)}
+      {@const b = breedView(d.breed)}
       <article class="dragon">
         <span class="mark"><BreedMark breed={d.breed} size={54} /></span>
         <div>
           <h3 class="display">{d.name}</h3>
-          <p class="sub">{BREED_NAMES[d.breed]}, {d.temper}</p>
+          <p class="sub">{BREED_NAMES[d.breed]}, {b.role}; {d.temper}</p>
           <p>Captain {captainOf(d, s.officers)?.name ?? 'none'}</p>
           <p class="cond {c.state}">
-            <span class="dot" aria-hidden="true"></span>{c.state === 'home' ? 'At home and fit to fly' : c.text}
+            <span class="dot" aria-hidden="true"></span>{c.state === 'home' ? 'At home and fit to fly' : statusText(c)}
           </p>
+          <p class="breed-note">{b.note}</p>
         </div>
       </article>
     {:else}
@@ -43,6 +39,10 @@
 
   <section>
     <h2 class="caps">Officers</h2>
+    <p class="key">
+      <b>Record</b> is what speaks for an officer at a list. <b>Loyalty</b> is how they feel they have been used: a
+      slighted officer asks to transfer, and a well-used one stays. The highest <b>skill</b> aboard lifts the odds of an order.
+    </p>
     {#each serving as o (o.id)}
       <article class="officer">
         <header>
@@ -88,7 +88,6 @@
 
   <footer>
     <p class="note">Mission seed {s.seed}. Your place is kept on this device after every decision.</p>
-    <button class="btn quiet" onclick={toTitle}>Back to the title page</button>
   </footer>
 </Sheet>
 
@@ -151,6 +150,22 @@
   .mending .dot {
     border-color: var(--bad);
     background: repeating-linear-gradient(-45deg, var(--bad) 0 1.500px, #0000 1.500px 3px);
+  }
+  .breed-note {
+    margin-top: 6px;
+    font-size: var(--step--1);
+    line-height: 1.42;
+    color: var(--ink-soft);
+  }
+  .key {
+    padding: 10px 0;
+    font-size: var(--step--1);
+    line-height: 1.45;
+    color: var(--ink-soft);
+    border-bottom: 1px solid var(--rule);
+  }
+  .key b {
+    color: var(--ink);
   }
   .none {
     padding: 14px 0;

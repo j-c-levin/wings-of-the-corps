@@ -1,4 +1,4 @@
-import type { Dragon, Figure, Officer, Rank, Tier } from '../game'
+import type { Dragon, Figure, Officer, Rank, StandingWord, Tier } from '../game'
 
 export const TIERS: Tier[] = [3, 2, 1, 0, -1, -2, -3]
 
@@ -38,10 +38,18 @@ export const ROLES: Record<Figure['role'], string> = {
   rival: 'Rival commanders',
 }
 
-export function condition(d: Dragon, turn: number): { state: 'home' | 'away' | 'mending'; text: string } {
-  if ((d.awayUntil ?? 0) > turn) return { state: 'away', text: `away until turn ${d.awayUntil}` }
-  if ((d.mendingUntil ?? 0) > turn) return { state: 'mending', text: `mending until turn ${d.mendingUntil}` }
-  return { state: 'home', text: 'at home' }
+export function statusText(st: { state: 'home' | 'away' | 'mending'; until: number | null }): string {
+  if (st.state === 'away') return `away until turn ${st.until}`
+  if (st.state === 'mending') return `mending until turn ${st.until}`
+  return 'at home'
+}
+
+export const STANDING_LINES: Record<StandingWord, string> = {
+  secure: 'Well clear of what is expected of you.',
+  comfortable: 'Clear of what is expected of you, with something to spare.',
+  watched: 'Only just above what is expected of you.',
+  'in danger': 'Below what is expected of you. Climb back over the line or be relieved.',
+  'patience nearly spent': 'Far below what is expected, or below it too long. You are about to be relieved.',
 }
 
 export const captainOf = (d: Dragon, officers: Officer[]): Officer | undefined =>

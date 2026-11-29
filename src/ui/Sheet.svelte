@@ -6,6 +6,7 @@
   let { title, onclose, children }: { title: string; onclose: () => void; children: Snippet } = $props()
 
   let closer = $state<HTMLButtonElement>()
+  let leaf = $state<HTMLElement>()
 
   $effect(() => {
     closer?.focus({ preventScroll: true })
@@ -15,13 +16,33 @@
       document.body.style.overflow = before
     }
   })
+
+  function keys(e: KeyboardEvent) {
+    if (e.key === 'Escape') return onclose()
+    if (e.key !== 'Tab' || !leaf) return
+    const stops = [...leaf.querySelectorAll<HTMLElement>('button:not(:disabled), summary, [href], [tabindex="0"]')]
+    if (stops.length === 0) return e.preventDefault()
+    const first = stops[0]
+    const last = stops[stops.length - 1]
+    const at = document.activeElement
+    if (!leaf.contains(at)) {
+      e.preventDefault()
+      first.focus()
+    } else if (e.shiftKey && at === first) {
+      e.preventDefault()
+      last.focus()
+    } else if (!e.shiftKey && at === last) {
+      e.preventDefault()
+      first.focus()
+    }
+  }
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && onclose()} />
+<svelte:window onkeydown={keys} />
 
-<div class="veil" transition:fade={{ duration: ms(160) }} onclick={onclose} aria-hidden="true"></div>
-<div class="sheet" role="dialog" aria-modal="true" aria-label={title} transition:fly={{ y: 60, duration: ms(240) }}>
-  <div class="paper leaf">
+<div class="veil" transition:fade|global={{ duration: ms(180) }} onclick={onclose} aria-hidden="true"></div>
+<div class="sheet" role="dialog" aria-modal="true" aria-label={title} transition:fly|global={{ y: 70, duration: ms(260) }}>
+  <div class="paper leaf" bind:this={leaf}>
     <header>
       <h1 class="display">{title}</h1>
       <button class="close caps" bind:this={closer} onclick={onclose}>Close</button>
@@ -67,7 +88,7 @@
     margin: 0 -16px;
     padding: 8px 8px 8px 16px;
     background-color: var(--paper);
-    background-image: var(--grain);
+    background-image: var(--paper-light), var(--grain);
     border-bottom: 1px solid var(--ink);
     box-shadow: 0 3px 0 -2px var(--rule);
   }

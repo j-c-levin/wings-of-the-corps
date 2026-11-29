@@ -18,10 +18,16 @@
     covert: { form: 'daybook', head: 'Covert day-book' },
   } as const
 
+  let priced = $derived(view?.options.some((o) => o.price !== null) ?? false)
+
+  $effect(() => {
+    if (game.problem) sealing = null
+  })
+
   function pick(id: string) {
     if (sealing) return
     sealing = id
-    setTimeout(() => game.act((g) => choose(g, id)), ms(430))
+    game.later((g) => choose(g, id), ms(430))
   }
 </script>
 
@@ -34,7 +40,7 @@
           <path d="M2 7c14-8 26 8 40 0s14-6 18 0c4 6 4 8 18 0s26 8 40 0" />
           <circle cx="60" cy="7" r="2.200" />
         </svg>
-        <h1 class="hand invite-title">{view.title}</h1>
+        <h1 class="hand invite-title" tabindex="-1" data-head>{view.title}</h1>
         <hr class="rule thin" />
       </div>
     {:else}
@@ -42,7 +48,7 @@
         <span class="caps">{kind.head}</span>
         <span class="date">Turn {s.turn}</span>
       </p>
-      <h1 class="card-title">{view.title}</h1>
+      <h1 class="card-title" tabindex="-1" data-head>{view.title}</h1>
     {/if}
 
     <div class="card-body">
@@ -51,7 +57,11 @@
       {/each}
     </div>
 
-    <div class="options">
+    {#if priced}
+      <p class="purse"><span class="caps">Your purse</span> <b class="num">{s.coin}</b> coin</p>
+    {/if}
+
+    <div class="options" class:priced>
       {#each view.options as o (o.id)}
         <button
           class="option"
@@ -61,10 +71,20 @@
           onclick={() => pick(o.id)}
         >
           <span class="label">{o.label}</span>
-          {#if !o.available}
+          {#if o.available}
+            {#if o.price !== null}
+              <span class="price">Costs {o.price} of your {s.coin} coin</span>
+            {/if}
+            <Changes changes={o.changes} empty="No change you can foresee" />
+          {:else}
             <span class="reason">Not open to you: {o.reason ?? 'not possible now'}</span>
+            {#if o.lock !== 'standing' && o.changes.length}
+              <span class="would">
+                <span class="lead">Had it been open</span>
+                <Changes changes={o.changes} />
+              </span>
+            {/if}
           {/if}
-          <Changes changes={o.changes} empty="No change you can foresee" />
           {#if sealing === o.id}
             <span class="chosen"><Seal size={48} mark /></span>
           {/if}
@@ -85,6 +105,37 @@
   .date {
     font-style: italic;
     font-size: var(--step--1);
+  }
+  .purse {
+    margin-top: 16px;
+    padding-top: 8px;
+    border-top: 1px solid var(--rule);
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    color: var(--ink-soft);
+  }
+  .purse b {
+    color: var(--ink);
+    font-size: var(--step-1);
+  }
+  .options.priced {
+    margin-top: 8px;
+  }
+  .price {
+    font-size: var(--step--1);
+    color: var(--ink-soft);
+    font-style: italic;
+  }
+  .would {
+    display: grid;
+    gap: 2px;
+    filter: grayscale(1);
+  }
+  .would .lead {
+    font-size: var(--step--1);
+    font-style: italic;
+    color: var(--ink-soft);
   }
   .consequence .head .caps {
     color: var(--bad);
@@ -108,6 +159,9 @@
   .invitation .frame {
     padding: 22px 14px 0;
     text-align: center;
+  }
+  .invitation .purse {
+    margin-inline: 14px;
   }
   .invitation .card-body,
   .invitation .options {

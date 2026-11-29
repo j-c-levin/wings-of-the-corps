@@ -64,6 +64,19 @@ function freshSeed(): number {
   return (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0 || 1
 }
 
+function takeSeedParam(): number | null {
+  const url = new URL(location.href)
+  const param = url.searchParams.get('seed')
+  if (param === null) return null
+  url.searchParams.delete('seed')
+  try {
+    history.replaceState(history.state, '', url)
+  } catch {
+    return null
+  }
+  return /^\d+$/.test(param) ? Number(param) : null
+}
+
 class Game {
   s = $state.raw<GameState | null>(null)
   screen = $state<'title' | 'play'>('title')
@@ -73,9 +86,8 @@ class Game {
   boot(): void {
     this.theme = readTheme()
     const saved = readSave()
-    const param = new URLSearchParams(location.search).get('seed')
-    const seed = param !== null && /^\d+$/.test(param) ? Number(param) : null
-    if (seed !== null && saved?.seed !== seed) {
+    const seed = takeSeedParam()
+    if (seed !== null && (saved?.seed !== seed || saved.phase === 'ended')) {
       this.commit(core.newMission(seed))
       this.screen = 'play'
     } else if (saved) {
@@ -90,18 +102,28 @@ class Game {
   }
 
   act(fn: (s: GameState) => void): void {
-    const s = this.s
-    if (!s) return
+    if (!this.s) return
+    const draft = JSON.parse(JSON.stringify(this.s)) as GameState
     this.problem = null
     try {
-      fn(s)
+      fn(draft)
     } catch (e) {
       this.problem = e instanceof Error ? e.message : String(e)
+      return
     }
-    this.commit(s)
+    this.s = draft
+    writeSave(draft)
+  }
+
+  later(fn: (s: GameState) => void, delay: number): void {
+    const from = this.s
+    setTimeout(() => {
+      if (this.s === from && this.screen === 'play') this.act(fn)
+    }, delay)
   }
 
   begin(seed = freshSeed()): void {
+    this.problem = null
     this.commit(core.newMission(seed))
     this.screen = 'play'
   }
@@ -122,7 +144,7 @@ export const game = new Game()
 
 declare global {
   interface Window {
-    __game: typeof core & { readonly state: GameState | null; refresh(): void; begin(seed?: number): void }
+    __game: typeof core & { readonly state: GameState | null; refresh(): void; load(s: GameState): void; begin(seed?: number): void }
   }
 }
 
@@ -134,6 +156,10 @@ export function expose(): void {
     },
     refresh() {
       if (game.s) game.commit(game.s)
+    },
+    load(s: GameState) {
+      game.commit(s)
+      game.screen = 'play'
     },
     begin(seed?: number) {
       game.begin(seed)

@@ -1,44 +1,64 @@
 <script lang="ts">
-  import { BREED_NAMES, eligibleCandidates, putForward, type GameState } from '../game'
-  import BreedMark from './BreedMark.svelte'
+  import { eligibleCandidates, figureRead, putForward, type GameState, type Officer } from '../game'
+  import BreedNote from './BreedNote.svelte'
   import Seal from './Seal.svelte'
   import { game } from './store.svelte'
-  import { ms, RANKS } from './words'
+  import { ms, RANKS, signed } from './words'
 
   let { s }: { s: GameState } = $props()
 
   let candidates = $derived(eligibleCandidates(s))
+  let held = $derived(s.officers.filter((o) => o.status === 'serving' && o.heldForDragonId !== null))
+  let breeds = $derived([...new Set(s.nextList.eggs)])
   let sealing = $state<string | null>(null)
+
+  $effect(() => {
+    if (game.problem) sealing = null
+  })
 
   function pick(id: string | null) {
     if (sealing) return
     sealing = id ?? 'aside'
-    setTimeout(() => game.act((g) => putForward(g, id)), ms(430))
+    game.later((g) => putForward(g, id), ms(430))
   }
 
-  const kin = (id: string | null) => s.figures.find((f) => f.id === id)?.name
+  const kin = (o: Officer) => s.figures.find((f) => f.id === o.kinOf)
+  const dragonName = (id: string | null) => s.dragons.find((d) => d.id === id)?.name
+  const count = (breed: string) => s.nextList.eggs.filter((b) => b === breed).length
 </script>
 
 <article class="paper card official">
   <p class="caps head">The Allotment of Eggs, list no. {s.nextList.number}</p>
   <hr class="rule" />
-  <h1 class="card-title">A name for the list</h1>
+  <h1 class="card-title" tabindex="-1" data-head>A name for the list</h1>
 
   <div class="card-body">
     <p>
-      The list sits today, and your covert may put forward one officer. Whoever takes an egg becomes its captain and
-      leaves your pool of candidates for good.
+      The list sits today, and your covert may put forward one officer. An officer’s record is what speaks for them
+      there, with your own renown behind it. Whoever takes an egg becomes its captain and leaves your pool of
+      candidates for good.
     </p>
   </div>
 
-  <ul class="eggs">
-    {#each s.nextList.eggs as breed, i (i)}
-      <li><BreedMark {breed} egg size={30} /><span>{BREED_NAMES[breed]}</span></li>
-    {/each}
-  </ul>
+  <details class="eggs">
+    <summary>
+      <ul aria-label="Eggs on offer">
+        {#each breeds as breed (breed)}
+          <li><BreedNote {breed} egg brief count={count(breed)} /></li>
+        {/each}
+      </ul>
+      <span class="more">What each breed is</span>
+    </summary>
+    <ul class="notes">
+      {#each breeds as breed (breed)}
+        <li><BreedNote {breed} mark={false} /></li>
+      {/each}
+    </ul>
+  </details>
 
   <div class="options">
     {#each candidates as o (o.id)}
+      {@const f = kin(o)}
       <button
         class="option"
         class:passed={sealing !== null && sealing !== o.id}
@@ -47,10 +67,12 @@
       >
         <span class="label">Put forward {o.name}</span>
         <span class="about">
-          {RANKS[o.rank]}; record {o.record}{o.kinOf ? `; kin to ${kin(o.kinOf)}` : ''}
+          {RANKS[o.rank]}; <b>record {o.record}</b>{#if o.deeds.length}: <i>{o.deeds.join('; ')}</i>{/if}
         </span>
-        {#if o.deeds.length}
-          <span class="about deeds">{o.deeds.join('. ')}.</span>
+        {#if f}
+          <span class="about kin">
+            <b>Kin to {f.name}</b>, who stands with you at {signed(f.tier)}. {figureRead(s, f.id).atList}
+          </span>
         {/if}
         {#if sealing === o.id}
           <span class="chosen"><Seal size={48} mark /></span>
@@ -61,6 +83,16 @@
         You have no officer who can stand: every one is a captain already, held beside a dragon, or gone.
       </p>
     {/each}
+
+    {#if held.length}
+      <p class="held">
+        {#each held as o (o.id)}
+          <span><b>{o.name}</b> is held beside {dragonName(o.heldForDragonId)} and cannot stand.</span>
+        {/each}
+        <span>An officer held back resents every list that passes.</span>
+      </p>
+    {/if}
+
     <button
       class="option"
       class:passed={sealing !== null && sealing !== 'aside'}
@@ -68,7 +100,7 @@
       onclick={() => pick(null)}
     >
       <span class="label">{candidates.length ? 'Stand aside this time' : 'Let the list pass'}</span>
-      <span class="about">The eggs go to other coverts. Officers you hold back beside a dragon will resent it.</span>
+      <span class="about">The eggs go to other coverts.</span>
       {#if sealing === 'aside'}
         <span class="chosen"><Seal size={48} kind="pitch" mark /></span>
       {/if}
@@ -86,24 +118,56 @@
     margin-top: 14px;
   }
   .eggs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 18px;
-    margin-top: 12px;
-    font-size: var(--step--1);
+    margin-top: 14px;
+    border-block: 1px solid var(--rule);
   }
-  .eggs li {
-    display: flex;
-    align-items: flex-end;
+  .eggs summary {
+    display: grid;
+    gap: 4px;
+    padding: 10px 0;
+    cursor: pointer;
+    list-style: none;
+  }
+  .eggs summary::-webkit-details-marker {
+    display: none;
+  }
+  .eggs ul {
+    display: grid;
     gap: 6px;
+  }
+  .more {
+    font-size: var(--step--1);
+    font-style: italic;
+    color: var(--ink-soft);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .eggs[open] .more {
+    display: none;
+  }
+  .notes {
+    padding-bottom: 12px;
   }
   .about {
     font-size: var(--step--1);
     color: var(--ink-soft);
     line-height: 1.4;
   }
-  .deeds {
-    font-style: italic;
+  .about b {
+    color: var(--ink);
+  }
+  .kin {
+    padding-left: 9px;
+    border-left: 3px solid var(--brass);
+  }
+  .held {
+    display: grid;
+    gap: 2px;
+    padding: 8px 10px;
+    font-size: var(--step--1);
+    line-height: 1.4;
+    color: var(--ink-soft);
+    border-left: 3px solid var(--wax);
   }
   .nobody {
     font-weight: 700;

@@ -63,19 +63,19 @@
   --paper-official: #cdb98f;
   --paper-light: radial-gradient(130% 90% at 85% -10%, #ffe2a455 0%, #0000 55%);
   --ink: #291a10;
-  --ink-soft: #5b4326;
+  --ink-soft: #4c3719;
   --rule: #291a1047;
   --rule-faint: #291a1024;
 
-  --wax: #a22f1c;
-  --wax-deep: #6e1b0e;
-  --wax-shine: #e07b4f;
+  --wax: #791c0d;
+  --wax-deep: #561408;
+  --wax-shine: #d9703f;
   --pitch: #1e140d;
   --brass: #c99540;
   --brass-bright: #f0c66f;
 
-  --good: #2f4a22;
-  --bad: #86200f;
+  --good: #27401c;
+  --bad: #74190a;
 
   --shadow: #000000b3;
   --focus: #f0c66f;
@@ -89,7 +89,7 @@
     linear-gradient(#1b35600a 1px, #0000 1px), linear-gradient(90deg, #1b35600a 1px, #0000 1px);
   --desk-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
   --desk-ink: #152c52;
-  --desk-quiet: #4b6079;
+  --desk-quiet: #34485f;
   --desk-rule: #152c5255;
   --desk-accent: #1f4b8e;
 
@@ -180,6 +180,11 @@ button:disabled {
 :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+
+[data-head]:focus,
+[data-head]:focus-visible {
+  outline: none;
 }
 
 .sr {

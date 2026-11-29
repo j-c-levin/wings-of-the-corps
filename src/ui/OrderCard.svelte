@@ -1,48 +1,60 @@
 <script lang="ts">
-  import { acceptOrder, BREED_NAMES, declineOrder, orderOdds, orderView, type GameState, type Odds } from '../game'
+  import {
+    acceptOrder,
+    BREED_NAMES,
+    declineOrder,
+    dragonStatus,
+    orderOdds,
+    orderView,
+    type Change,
+    type GameState,
+    type Odds,
+  } from '../game'
   import BreedMark from './BreedMark.svelte'
   import Changes from './Changes.svelte'
   import Seal from './Seal.svelte'
   import { game } from './store.svelte'
-  import { captainOf, condition, ms, paragraphs, RANKS, signed } from './words'
+  import { captainOf, ms, paragraphs, RANKS, signed, statusText } from './words'
 
   let { s }: { s: GameState } = $props()
 
   let view = $derived(orderView(s))
-  const first = () => orderView(s)?.freeDragons.slice(0, orderView(s)?.dragons ?? 1).map((d) => d.id) ?? []
-  let chosen = $state<string[]>(first())
+  const best = () => orderView(s)?.choices.find((c) => c.best)?.dragonIds ?? []
+  let chosen = $state<string[]>(best())
   let rider = $state<string | null>(null)
   let sealing = $state<'accept' | 'decline' | null>(null)
+  const few = () => (orderView(s)?.riders.length ?? 0) <= 3
+  let ridersOpen = $state(few())
+  let riderName = $derived(s.officers.find((o) => o.id === rider)?.name)
 
   const PIPS: Record<Odds['word'], number> = { slight: 1, fair: 2, grave: 3, desperate: 4 }
+  const same = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x))
+  const percent = (p: number) => `${Math.round(p * 100)}%`
+  const plain = (cs: Change[]) => cs.map((c) => ({ ...c, detail: c.detail.replace(/ if it fails$/, '') }))
 
-  let short = $derived(view ? view.freeDragons.length < view.dragons : true)
-  let ready = $derived(view !== null && !short && chosen.length === view.dragons)
-  let odds = $derived(
-    ready && s.current?.kind === 'order' ? orderOdds(s, s.current.templateId, chosen, rider) : null,
-  )
+  let templateId = $derived(s.current?.kind === 'order' ? s.current.templateId : '')
+  let ready = $derived(view !== null && view.choices.some((c) => same(c.dragonIds, chosen)))
+  let odds = $derived(ready ? orderOdds(s, templateId, chosen, rider) : null)
   let away = $derived(view ? s.dragons.filter((d) => !view.freeDragons.some((f) => f.id === d.id)) : [])
-  let names = $derived(chosen.map((id) => s.dragons.find((d) => d.id === id)?.name).join(' and '))
+  const dragonOf = (id: string) => s.dragons.find((d) => d.id === id)!
+  let names = $derived(chosen.map((id) => dragonOf(id).name).join(' and '))
 
-  function toggle(id: string) {
-    if (!view) return
-    if (view.dragons === 1) chosen = [id]
-    else if (chosen.includes(id)) chosen = chosen.filter((x) => x !== id)
-    else chosen = [...chosen, id].slice(-view.dragons)
-  }
+  $effect(() => {
+    if (game.problem) sealing = null
+  })
 
   function accept() {
     if (sealing || !ready) return
     sealing = 'accept'
     const ids = [...chosen]
     const r = rider
-    setTimeout(() => game.act((g) => acceptOrder(g, ids, r)), ms(430))
+    game.later((g) => acceptOrder(g, ids, r), ms(430))
   }
 
   function decline() {
     if (sealing) return
     sealing = 'decline'
-    setTimeout(() => game.act((g) => declineOrder(g)), ms(430))
+    game.later((g) => declineOrder(g), ms(430))
   }
 </script>
 
@@ -53,18 +65,17 @@
         <span class="caps">An errand, by private hand</span>
         <span class="date">Turn {s.turn}</span>
       </p>
-      <h1 class="card-title">{view.title}</h1>
+      <h1 class="card-title" tabindex="-1" data-head>{view.title}</h1>
     {:else}
       <div class="letterhead">
-        <svg viewBox="0 0 24 30" width="26" height="32" aria-hidden="true">
+        <svg viewBox="0 0 24 30" width="22" height="27" aria-hidden="true">
           <circle cx="12" cy="4" r="2.400" />
           <path d="M12 6.400V27M6.500 10.500h11M3 18c.500 6 4 9 9 9s8.500-3 9-9M3 18l-1.500 3M3 18l3 1.500M21 18l1.500 3M21 18l-3 1.500" />
         </svg>
         <p class="caps office">Admiralty Office, Whitehall</p>
-        <p class="by">By the Lords Commissioners, turn {s.turn}</p>
         <hr class="rule" />
       </div>
-      <h1 class="card-title centred">{view.title}</h1>
+      <h1 class="card-title centred" tabindex="-1" data-head>{view.title}</h1>
     {/if}
 
     <div class="card-body">
@@ -80,100 +91,107 @@
       </p>
     {/if}
 
-    <dl class="particulars">
-      <div>
-        <dt>Wanted</dt>
-        <dd>
-          {view.dragons === 1 ? 'One dragon' : 'Two dragons'}, away until turn {view.returnsOn}.
-        </dd>
-      </div>
-
-      <div>
-        <dt>Who flies</dt>
-        <dd>
-          {#if short}
-            <p class="blocked">
-              {view.freeDragons.length === 0
-                ? 'No dragon is free.'
-                : `This wants two dragons and only ${view.freeDragons[0].name} is free.`}
-              You cannot take this on.
-            </p>
-          {/if}
-          <div class="picks">
-            {#each view.freeDragons as d (d.id)}
-              <button
-                class="pick"
-                aria-pressed={chosen.includes(d.id)}
-                disabled={short || sealing !== null}
-                onclick={() => toggle(d.id)}
-              >
-                <span class="box"></span>
-                <BreedMark breed={d.breed} size={30} />
-                <span class="grow"
-                  ><b>{d.name}</b>, {BREED_NAMES[d.breed]}
-                  <small>{captainOf(d, s.officers)?.name ?? 'No captain'}; free</small></span
-                >
-              </button>
-            {/each}
-          </div>
-          {#each away as d (d.id)}
-            <p class="away"><b>{d.name}</b> is {condition(d, s.turn).text}.</p>
-          {/each}
-        </dd>
-      </div>
-
-      {#if view.notable && view.riders.length && !short}
-        <div>
-          <dt>An officer to ride along</dt>
-          <dd>
-            <p class="note lead">
-              A notable service. Whoever rides has it on their record if it comes off, and shares its dangers.
-            </p>
-            <div class="picks">
-              <button class="pick" aria-pressed={rider === null} disabled={sealing !== null} onclick={() => (rider = null)}>
-                <span class="box"></span><span class="grow">No one</span>
-              </button>
-              {#each view.riders as o (o.id)}
-                <button
-                  class="pick"
-                  aria-pressed={rider === o.id}
-                  disabled={sealing !== null}
-                  onclick={() => (rider = o.id)}
-                >
-                  <span class="box"></span>
-                  <span class="grow"
-                    ><b>{o.name}</b>
-                    <small>{RANKS[o.rank]}; skill {o.skill}, record {o.record}</small></span
-                  >
-                </button>
+    <section class="who" aria-label="Who flies">
+      <p class="ask">
+        <span class="caps">Who flies</span>
+        <span class="note">{view.dragons === 1 ? 'One dragon' : 'Two dragons'}, back on turn {view.returnsOn}</span>
+      </p>
+      {#if view.choices.length === 0}
+        <p class="blocked">
+          {view.freeDragons.length === 0 ? 'No dragon is free.' : 'Too few dragons are free for this.'} You cannot take
+          this on.
+        </p>
+      {/if}
+      <div class="picks">
+        {#each view.choices as c (c.dragonIds.join('+'))}
+          {@const o = orderOdds(s, templateId, c.dragonIds, rider)}
+          <button
+            class="pick"
+            aria-pressed={same(c.dragonIds, chosen)}
+            disabled={sealing !== null}
+            onclick={() => (chosen = [...c.dragonIds])}
+          >
+            <span class="box"></span>
+            <span class="marks">
+              {#each c.dragonIds as id (id)}
+                <BreedMark breed={dragonOf(id).breed} size={26} />
               {/each}
-            </div>
-          </dd>
-        </div>
-      {/if}
+            </span>
+            <span class="grow">
+              <b>{c.dragonIds.map((id) => dragonOf(id).name).join(' and ')}</b>
+              <small
+                >{c.dragonIds.length > 1
+                  ? c.dragonIds.map((id) => BREED_NAMES[dragonOf(id).breed]).join(' and ')
+                  : `${BREED_NAMES[dragonOf(c.dragonIds[0]).breed]}, ${captainOf(dragonOf(c.dragonIds[0]), s.officers)?.name ?? 'no captain'}`}</small
+              >
+            </span>
+            <span class="chance">
+              <b class="num">{percent(o.success)}</b>
+              <small>{o.word}{c.best && view.choices.length > 1 ? ', best' : ''}</small>
+            </span>
+          </button>
+        {/each}
+      </div>
+      {#each away as d (d.id)}
+        <p class="away"><b>{d.name}</b> is {statusText(dragonStatus(s, d.id))}.</p>
+      {/each}
 
-      {#if odds}
-        <div class="danger">
-          <dt>The danger</dt>
-          <dd>
-            <p class="word">
-              <span class="display">{odds.word}</span>
-              <span class="pips" aria-hidden="true">
-                {#each [1, 2, 3, 4] as n (n)}
-                  <i class:on={n <= PIPS[odds.word]}></i>
-                {/each}
-              </span>
-              <span class="pct"><b>{Math.round(odds.success * 100)}%</b> to succeed</span>
-            </p>
-            <p class="stake">At stake: <b>{odds.atStake}</b>.</p>
-            <Changes changes={view.failCost} />
-          </dd>
+      {#if view.notable && view.riders.length && view.choices.length}
+        <p class="ask second"><span class="caps">An officer to ride along</span></p>
+        <p class="note lead">Whoever rides has the deed on their record if it comes off, and shares the danger.</p>
+        {#if !ridersOpen}
+          <button class="pick" aria-expanded="false" disabled={sealing !== null} onclick={() => (ridersOpen = true)}>
+            <span class="grow"><b>{riderName ?? 'No one rides along'}</b></span>
+            <span class="more">Choose from {view.riders.length}</span>
+          </button>
+        {:else}
+        <div class="riders">
+          <button class="rider" aria-pressed={rider === null} disabled={sealing !== null} onclick={() => (rider = null)}>
+            <b>No one</b>
+            <small>The captain flies alone</small>
+          </button>
+          {#each view.riders as o (o.id)}
+            <button class="rider" aria-pressed={rider === o.id} disabled={sealing !== null} onclick={() => (rider = o.id)}>
+              <b>{o.name}</b>
+              <small>{RANKS[o.rank]}; skill {o.skill}, record {o.record}</small>
+            </button>
+          {/each}
         </div>
+        {/if}
       {/if}
-    </dl>
+    </section>
+
+    {#if odds}
+      <section class="danger" aria-live="polite">
+        <p class="word">
+          <span class="caps">The danger</span>
+          <span class="display">{odds.word}</span>
+          <span class="pips" aria-hidden="true">
+            {#each [1, 2, 3, 4] as n (n)}
+              <i class:on={n <= PIPS[odds.word]}></i>
+            {/each}
+          </span>
+          <span class="pct"><b class="num">{percent(odds.success)}</b> to succeed</span>
+        </p>
+        <p class="stake">At stake: <b>{odds.atStake}</b>.</p>
+      </section>
+    {/if}
+
+    {#if view.choices.length}
+      <div class="outcomes">
+        <section class="well">
+          <h2 class="caps">If it goes well</h2>
+          <Changes changes={view.gain} />
+        </section>
+        <section class="ill">
+          <h2 class="caps">If it goes ill</h2>
+          <Changes changes={plain(view.failCost)} />
+        </section>
+      </div>
+    {/if}
 
     <div class="options">
-      {#if !short}
+      {#if view.choices.length}
         <button class="btn accept" class:sealed={sealing === 'accept'} disabled={!ready || sealing !== null} onclick={accept}>
           {ready ? `Accept, and send ${names}` : 'Choose who flies'}
           {#if sealing === 'accept'}
@@ -206,31 +224,26 @@
   }
   .letterhead {
     text-align: center;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
   }
   .letterhead svg {
     display: block;
-    margin: 0 auto 4px;
+    margin: 0 auto 2px;
     fill: none;
     stroke: var(--ink);
     stroke-width: 1.5;
     stroke-linecap: round;
   }
   .office {
-    font-size: 1.05rem;
+    font-size: 1rem;
     letter-spacing: 0.1em;
-  }
-  .by {
-    font-style: italic;
-    font-size: var(--step--1);
-    color: var(--ink-soft);
     margin-bottom: 8px;
   }
   .centred {
     text-align: center;
   }
   .signed {
-    margin-top: 10px;
+    margin-top: 8px;
     display: grid;
     justify-items: end;
     text-align: right;
@@ -238,10 +251,42 @@
   .signed .hand {
     font-size: 2rem;
   }
+  .who {
+    margin-top: 16px;
+    padding-top: 10px;
+    border-top: 1px solid var(--ink);
+  }
+  .ask {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 6px;
+    color: var(--ink-soft);
+  }
+  .ask.second {
+    margin-top: 14px;
+    margin-bottom: 0;
+  }
   .blocked {
     color: var(--bad);
     font-weight: 700;
     margin-bottom: 8px;
+  }
+  .marks {
+    display: inline-flex;
+    flex: none;
+  }
+  .marks :global(svg + svg) {
+    margin-left: -8px;
+  }
+  .chance {
+    flex: none;
+    text-align: right;
+    line-height: 1.2;
+  }
+  .chance b {
+    font-size: 1.12rem;
   }
   .away {
     font-size: var(--step--1);
@@ -252,11 +297,48 @@
   .lead {
     margin-bottom: 8px;
   }
+  .riders {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .rider {
+    display: grid;
+    align-content: center;
+    min-height: 48px;
+    padding: 5px 8px 6px 11px;
+    border-radius: 2px;
+    box-shadow: inset 0 0 0 1px var(--rule);
+    line-height: 1.22;
+  }
+  .rider b {
+    font-size: 0.9rem;
+  }
+  .rider small {
+    font-size: 0.74rem;
+    font-style: italic;
+    color: var(--ink-soft);
+  }
+  .rider[aria-pressed='true'] {
+    box-shadow:
+      inset 0 0 0 1.5px var(--ink),
+      inset 6px 0 0 var(--wax);
+    background: var(--rule-faint);
+  }
+  .danger {
+    margin-top: 14px;
+    padding: 10px 0 2px;
+    border-top: 1px solid var(--ink);
+  }
   .word {
     display: flex;
     align-items: baseline;
     flex-wrap: wrap;
-    gap: 4px 12px;
+    gap: 2px 10px;
+  }
+  .word .caps {
+    flex-basis: 100%;
+    color: var(--ink-soft);
   }
   .word .display {
     font-size: var(--step-3);
@@ -280,10 +362,44 @@
   }
   .pct {
     margin-left: auto;
-    font-variant-numeric: lining-nums;
+  }
+  .pct b {
+    font-size: var(--step-1);
   }
   .stake {
-    margin: 4px 0 6px;
+    margin-top: 2px;
+  }
+  .outcomes {
+    display: grid;
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .outcomes section {
+    padding: 2px 0 4px 12px;
+    border-left: 3px solid var(--good);
+  }
+  .outcomes .ill {
+    border-left-color: var(--bad);
+  }
+  .outcomes :global(.changes) {
+    font-size: 0.94rem;
+    gap: 3px 14px;
+  }
+  .more {
+    flex: none;
+    font-size: var(--step--1);
+    font-style: italic;
+    color: var(--ink-soft);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .outcomes h2 {
+    font-weight: 400;
+    margin-bottom: 5px;
+    color: var(--good);
+  }
+  .outcomes .ill h2 {
+    color: var(--bad);
   }
   .accept {
     position: relative;

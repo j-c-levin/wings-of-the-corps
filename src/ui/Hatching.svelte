@@ -17,7 +17,7 @@
   </div>
 
   <div class="words">
-    <h1 class="display">{dragon.name}</h1>
+    <h1 class="display" tabindex="-1" data-head>{dragon.name}</h1>
     <p class="breed">A {BREED_NAMES[dragon.breed]}, {dragon.temper} from the first breath.</p>
     <p class="took">
       The hatchling looks the company over, passes by the hopeful and the well-connected, and speaks to
@@ -26,7 +26,7 @@
   </div>
 
   <div class="options">
-    <button class="btn" onclick={onward}>See how the list fell out</button>
+    <button class="btn" onclick={onward}>Read the account</button>
   </div>
 </article>
 
