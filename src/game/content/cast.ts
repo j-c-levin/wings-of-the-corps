@@ -8,9 +8,10 @@ const figureOf = (
   name: string,
   title: string,
   role: Figure['role'],
+  gender: Figure['gender'],
   tier: Figure['tier'],
   blurb: string,
-): Figure => ({ id, name, title, role, tier, strained: false, blurb, memory: [] })
+): Figure => ({ id, name, title, role, gender, tier, strained: false, blurb, memory: [] })
 
 export const FIGURES: Figure[] = [
   figureOf(
@@ -18,64 +19,72 @@ export const FIGURES: Figure[] = [
     'Lord Barham',
     'Viscount and friend of the Corps',
     'patron',
+    'm',
     1,
-    'Has the ear of three ministers and the patience of none of them, which makes his approval worth having.',
+    'Speaks for the Corps in the Lords and expects the Corps to remember it. Likes results, his nephew, and being paid in kind; cannot abide Lady Ashcombe or the Admiralty’s excuses.',
   ),
   figureOf(
     PATRON_B_ID,
     'Lady Ashcombe',
     'Dowager Countess',
     'patron',
+    'f',
     0,
-    'Keeps the best table in Mayfair and remembers every guest who failed to write the next morning.',
+    'Keeps the best table in Mayfair and forgets neither a kindness nor a slight. Dotes on her niece and on Captain Fane’s manners; does not receive Lord Barham, or anybody in trade.',
   ),
   figureOf(
     'harcourt',
-    'Sir Edmund Harcourt',
+    'Sir Josiah Harcourt',
     'Baronet and shipowner',
     'patron',
+    'm',
     0,
-    'Made his fortune in sugar and now wishes to be admired for something that does not smell of it.',
+    'Made his fortune in sugar and wishes to be admired for something that does not smell of it. Open-handed with money and errands; longs to be received in Berkeley Square, and is thought a profiteer at the Admiralty.',
   ),
   figureOf(
     'wexford',
     'Mrs Wexford',
     'Banker’s widow',
     'patron',
+    'f',
     0,
-    'Lends money to half the peerage and opinions to the other half, always at a fair rate of interest.',
+    'Lends money to half the peerage and knows what the other half owes. Likes plain dealing, early news and debts paid on the day; holds a drawer full of Captain Fane’s notes of hand.',
   ),
   figureOf(
     'fane',
-    'Captain Gerard Fane',
+    'Captain Fane',
     'Commander of the Kent Wing',
     'rival',
+    'm',
     -1,
-    'Handsome, decorated, and quite certain that every egg in England was meant for his own officers.',
+    'Gerard Fane is handsome, decorated, in debt, and certain that every egg in England was meant for his own officers. Flies for the gallery and never forgives being laughed at.',
   ),
   figureOf(
     'pike',
-    'Captain Lucan Pike',
+    'Captain Pike',
     'Commander of the Northern Wing',
     'rival',
+    'm',
     0,
-    'Speaks seldom, bets rarely, and has never once been seen to lose at either.',
+    'Lucan Pike says little and means all of it. He respects a straight answer and a clean log, thinks Fane a peacock, and has no use for anyone who keeps a ledger of favours.',
   ),
   figureOf(
     'wetherby',
     'Sir Anthony Wetherby',
     'Secretary to the Admiralty',
     'admiralty',
+    'm',
     0,
-    'Signs a great many orders a day and has read, by his own account, nearly all of them.',
+    'Loves a return made in triplicate and is wounded by irregularity as other men are by insult. Detests officers in newspapers and dragons on private errands, his own excepted.',
   ),
   figureOf(
     'cray',
-    'Admiral Sir Hugh Cray',
+    'Admiral Cray',
     'Lord Commissioner of the Admiralty',
     'admiralty',
+    'm',
     0,
-    'Distrusts dragons on principle and has been obliged by the war to rely upon them in practice.',
+    'Sir Hugh Cray is a sea-officer who distrusts dragons on principle and relies on them in practice. Warms to hard service plainly done; despises patrons, their errands, and Lord Barham’s speeches.',
   ),
 ]
 
@@ -103,19 +112,20 @@ const officerOf = (
 
 export const STARTING_OFFICERS: Officer[] = [
   officerOf('reeve', 'Tom Reeve', 'lieutenant', 'm', 5, 0, null),
-  officerOf('edmund', 'Hon. Edmund Barham', 'lieutenant', 'm', 3, 0, PATRON_A_ID),
-  officerOf('harriet', 'Miss Harriet Ashcombe', 'lieutenant', 'f', 3, 0, PATRON_B_ID),
+  officerOf('edmund', 'Edmund Barham', 'lieutenant', 'm', 3, 0, PATRON_A_ID),
+  officerOf('harriet', 'Harriet Ashcombe', 'lieutenant', 'f', 3, 0, PATRON_B_ID),
   officerOf('pell', 'Jem Pell', 'ensign', 'm', 2, 1, null),
   officerOf('marsh', 'Kitty Marsh', 'midwingman', 'f', 2, 1, null),
 ]
 
 export const DRAGON_NAMES = [
-  'Argent', 'Bellwether', 'Caliban', 'Dunmore', 'Estuary', 'Fenwick', 'Gallant', 'Hartshorn',
-  'Ironsides', 'Jubilee', 'Kestrel', 'Lantern', 'Mercator', 'Nightjar', 'Orrery', 'Pemberton',
+  'Alacritas', 'Pertinax', 'Favonius', 'Constantia', 'Hilaritas', 'Intrepidus', 'Sagitta', 'Tempestas',
+  'Aquilo', 'Corvinus', 'Felicitas', 'Meridiana', 'Fulgor', 'Procella', 'Vigilantia', 'Audentia',
 ]
 
 export const TEMPERS = [
-  'proud', 'sly', 'greedy', 'bookish', 'sullen', 'cheerful', 'territorial', 'vain',
+  'proud', 'sly', 'greedy', 'bookish', 'argumentative', 'cheerful', 'territorial', 'vain',
+  'inquisitive', 'fastidious', 'sentimental', 'literal-minded',
 ]
 
 export const RIVAL_CANDIDATE_NAMES = [
@@ -124,7 +134,7 @@ export const RIVAL_CANDIDATE_NAMES = [
 ]
 
 export const OUTSIDER_BACKERS = [
-  'Lord Ormsby', 'Commodore Lenton', 'The Bishop of Ely', 'Sir Walter Pryce',
+  'Lord Ormsby', 'Commodore Strachey', 'The Bishop of Ely', 'Sir Walter Pryce',
   'The Duchess of Arlesford', 'General Tolland', 'Mr Alderman Coote', 'Lady Penrose',
 ]
 

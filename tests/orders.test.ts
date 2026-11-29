@@ -338,7 +338,7 @@ describe('offerOrder', () => {
       expect(offered).not.toContain(c.templateId)
       offered.push(c.templateId)
     }
-    expect(offered).toHaveLength(Object.keys(ORDERS).length)
+    expect(offered).toHaveLength(Object.values(ORDERS).filter((o) => o.when?.(s) ?? true).length)
     s.turn += EVENT_GAP
     expect(offerOrder(s)).toBe(true)
   })

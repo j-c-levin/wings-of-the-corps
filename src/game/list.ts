@@ -44,9 +44,8 @@ export interface CallPreview extends MovePreview {
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`)
 const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth']
 const ordinal = (n: number) => ORDINALS[n - 1] ?? `${n}th`
-const female = (f: Figure) => /^(Lady|Mrs|Miss|The Duchess)\b/.test(f.name)
-const pronoun = (f: Figure) => (female(f) ? 'she' : 'he')
-const possessive = (f: Figure) => (female(f) ? 'her' : 'his')
+const pronoun = (f: Figure) => (f.gender === 'f' ? 'she' : 'he')
+const possessive = (f: Figure) => (f.gender === 'f' ? 'her' : 'his')
 
 function take<T>(s: GameState, xs: T[]): T {
   return xs.splice(int(s, 0, xs.length - 1), 1)[0]

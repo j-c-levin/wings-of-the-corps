@@ -171,7 +171,7 @@ describe('calling on people', () => {
   it('has a −2 push one point in each of rounds 1 and 2', () => {
     const s = toScripted(1, 'reeve', (x) => (figure(x, 'cray').tier = -2))
     const moves = collected(s)
-    expect(moves.filter((m) => m.who === 'Admiral Sir Hugh Cray').map((m) => [m.round, m.delta])).toEqual([
+    expect(moves.filter((m) => m.who === 'Admiral Cray').map((m) => [m.round, m.delta])).toEqual([
       [1, -1],
       [2, -1],
     ])
@@ -267,7 +267,7 @@ describe('after a list', () => {
     finish(s)
     const text = s.result!.text
     expect(text).toMatch(/Lord Barham/)
-    expect(text).toMatch(/Captain Gerard Fane/)
+    expect(text).toMatch(/Captain Fane/)
     expect(text).toMatch(/Lady Ashcombe/)
     expect(s.result!.changes.some((c) => c.label === 'Lord Barham' && c.tone === 'bad')).toBe(true)
   })

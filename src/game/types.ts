@@ -9,6 +9,7 @@ export interface Figure {
   name: string
   title: string
   role: 'patron' | 'rival' | 'admiralty'
+  gender: 'm' | 'f'
   tier: Tier
   strained: boolean
   blurb: string
