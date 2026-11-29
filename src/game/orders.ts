@@ -186,17 +186,33 @@ function payEffects(t: OrderTemplate, pay: Pay, askerId: string | null, captains
 function gainView(s: GameState, t: OrderTemplate, askerId: string | null): Change[] {
   const pay = orderPay(s, t, askerId)
   const slots = askerSlots(askerId)
-  const plain = previewEffects(
-    s,
-    payEffects(t, pay, askerId, [], null),
-    slots,
-  )
+  const plain = previewEffects(s, payEffects(t, pay, askerId, [], null), slots)
   const records: Change[] = [
     { label: t.dragons > 1 ? 'Each captain' : 'Captain', detail: `record +${RECORD_CAPTAIN}`, tone: 'good' },
   ]
   if (t.notable) records.push({ label: 'Rider, if one goes', detail: `record +${RECORD_RIDER}, and the deed`, tone: 'good' })
   const [renown, coin, ...regard] = plain
   return [renown, coin, ...records, ...regard]
+}
+
+const pct = (p: number) => `${Math.round(p * 100)}%`
+
+function failView(s: GameState, t: OrderTemplate, askerId: string | null): Change[] {
+  const [lo, hi] = WOUND_TURNS.map((n) => n + WOUND_EXTRA[t.difficulty - 1])
+  const changes: Change[] = [{ label: 'Renown', detail: `-${failRenown(s, t)} if it fails`, tone: 'bad' }]
+  if (askerId) changes.push({ label: figure(s, askerId).name, detail: '-1 if it fails', tone: 'bad' })
+  changes.push({
+    label: t.dragons > 1 ? 'Each dragon' : 'The dragon',
+    detail: `grounded ${lo} to ${hi} turns if it fails`,
+    tone: 'bad',
+  })
+  if (t.stakes === 'officer') {
+    changes.push({ label: 'The rider, or else the captain', detail: `killed ${pct(OFFICER_DEATH)} of the time if it fails`, tone: 'bad' })
+  }
+  if (t.stakes === 'dragon') {
+    changes.push({ label: t.dragons > 1 ? 'One dragon' : 'The dragon', detail: `lost ${pct(DRAGON_LOSS)} of the time if it fails`, tone: 'bad' })
+  }
+  return changes
 }
 
 export interface DragonChoice {
@@ -245,10 +261,7 @@ export function orderView(s: GameState): {
     body: fill(t.body, slots, s),
     asker: askerId ? figure(s, askerId) : null,
     declineCost: previewEffects(s, declineEffects(t, askerId), slots),
-    failCost: [
-      { label: 'Renown', detail: `-${failRenown(s, t)} if it fails`, tone: 'bad' },
-      ...(askerId ? [{ label: figure(s, askerId).name, detail: '-1 if it fails', tone: 'bad' as const }] : []),
-    ],
+    failCost: failView(s, t, askerId),
     gain: gainView(s, t, askerId),
     choices: dragonOdds(s, t.id),
     dragons: t.dragons,

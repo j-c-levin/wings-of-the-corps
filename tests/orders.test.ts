@@ -210,7 +210,7 @@ describe('resolveReturns', () => {
       expect(s.renown).toBe(100 - cost)
       const shown = setup(1, 't-hard')
       shown.expectation = expectation
-      expect(orderView(shown)!.failCost).toEqual([{ label: 'Renown', detail: `-${cost} if it fails`, tone: 'bad' }])
+      expect(orderView(shown)!.failCost[0]).toEqual({ label: 'Renown', detail: `-${cost} if it fails`, tone: 'bad' })
     }
   })
 
@@ -246,7 +246,7 @@ describe('resolveReturns', () => {
 
   it('shows a patron asker’s step down among the failure costs', () => {
     const s = setup(1, 't-patron', 'harcourt')
-    expect(orderView(s)!.failCost.map((c) => c.label)).toEqual(['Renown', 'Sir Josiah Harcourt'])
+    expect(orderView(s)!.failCost.map((c) => c.label)).toEqual(['Renown', 'Sir Josiah Harcourt', 'The dragon'])
   })
 
   it('a failure with officer stakes can kill the rider', () => {

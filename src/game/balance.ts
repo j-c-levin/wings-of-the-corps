@@ -15,14 +15,14 @@ export const POWER = { winchester: 1, greyling: 1.5, greyCopper: 2, yellowReaper
 export const BASE_SUCCESS = [0.92, 0.8, 0.4, 0.25]
 export const POWER_STEP = 0.12, POWER_SHORT_STEP = 0.2, SKILL_STEP = 0.03, SKILL_BASE = 3
 export const ODDS_FLOOR = 0.05, ODDS_CEIL = 0.98
-export const ORDER_RENOWN = [2, 6, 13, 18], FAIL_RENOWN = [1, 3, 20, 28], DECLINE_RENOWN = [1, 1, 1, 2]
+export const ORDER_RENOWN = [2, 6, 13, 18], FAIL_RENOWN = [1, 3, 22, 30], DECLINE_RENOWN = [1, 1, 1, 2]
 export const FAIL_SHARE = 0.25
 export const STAKES_RENOWN = { wounds: 0, officer: 3, dragon: 5 }
 export const AWAY_EXTRA = [0, 0, 1, 1]
 export const OFFER_WEIGHT = [1, 1, 2, 2.5]
 export const HARD_FROM = 12, EARLY_HARD_WEIGHT = 0.3
-export const PAY_SHARE = 0.15
-export const ORDER_COIN = [2, 4, 7, 10]
+export const PAY_SHARE = 0.2
+export const ORDER_COIN = [1, 3, 5, 8]
 export const RECORD_CAPTAIN = 1, RECORD_RIDER = 2
 export const OFFICER_DEATH = 0.5, DRAGON_LOSS = 0.5
 export const WOUND_TURNS = [2, 5]

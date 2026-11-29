@@ -158,6 +158,15 @@ describe('A2: pay rises with danger, and failure bites', () => {
     expect(grave).toBeGreaterThanOrEqual(3 * easy)
   })
 
+  it('shows the wound, the officer and the dragon at stake among the failure costs', () => {
+    const s = wing(1)
+    offer(s, 'p-grave')
+    expect(orderView(s)!.failCost.slice(1)).toEqual([
+      { label: 'The dragon', detail: 'grounded 4 to 7 turns if it fails', tone: 'bad' },
+      { label: 'The rider, or else the captain', detail: 'killed 50% of the time if it fails', tone: 'bad' },
+    ])
+  })
+
   it('grounds the dragon when an order fails', () => {
     const s = wing(3)
     offer(s, 'p-easy')
