@@ -10,7 +10,7 @@
 <main class="column title">
   <article class="paper sheet arrive">
     <div class="frame">
-      <svg class="crest" viewBox="0 0 120 84" width="132" height="92" aria-hidden="true">
+      <svg class="crest" viewBox="0 0 120 84" width="112" height="78" aria-hidden="true">
         <path
           class="dragon"
           transform="translate(12 0) scale(1.5)"
@@ -31,7 +31,7 @@
 
       <div class="actions">
         {#if saved}
-          <button class="btn" onclick={() => (game.screen = 'play')}>Continue</button>
+          <button class="btn" onclick={() => (game.screen = 'play')}>Continue, turn {game.s?.turn}</button>
           {#if confirming}
             <p class="note warn">This ends the mission in progress.</p>
             <button class="btn quiet" onclick={() => game.begin()}>Yes, begin a new mission</button>
@@ -67,7 +67,7 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 22px;
+    gap: 14px;
     padding-block: calc(20px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-bottom));
   }
   .sheet {
@@ -75,7 +75,7 @@
   }
   .frame {
     position: relative;
-    padding: 30px 20px 26px;
+    padding: 20px 20px 22px;
     border: 1px solid var(--ink);
     outline: 1px solid var(--rule);
     outline-offset: 3px;
@@ -101,7 +101,7 @@
   h1 {
     font-size: clamp(2.6rem, 13vw, 3.5rem);
     line-height: 0.98;
-    margin: 8px 0 18px;
+    margin: 6px 0 14px;
     text-wrap: balance;
   }
   h1 i {
@@ -110,7 +110,7 @@
     line-height: 1.5;
   }
   .premise {
-    margin: 18px 0 22px;
+    margin: 14px 0 18px;
     text-align: left;
   }
   .actions {
