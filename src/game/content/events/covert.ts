@@ -114,7 +114,7 @@ const secondAttachment: EventTemplate = {
   category: 'covert',
   title: 'A Second Attachment',
   body:
-    'The surgeon remarks that {dragon} has grown used to {officer}, to the point of saving out the best of the mutton. A dragon so attached might, if the worst befell {captain}, be brought to accept a second captain and stay in the service. It would mean keeping {officer} beside {dragon} always, and off every list.',
+    'The surgeon remarks that {dragon} has grown used to {officer}, to the point of saving out the best of the mutton. A dragon so attached might accept a second captain if the worst befell {captain}. It would mean keeping {officer} beside {dragon} always, and off every list.',
   ...staged((s, pick) => {
     const taken = new Set(hands(s).map((o) => o.heldForDragonId))
     const dragons = atHome(s).filter((d) => !taken.has(d.id))
@@ -434,8 +434,9 @@ const lochLaggan: EventTemplate = {
     {
       id: 'keep',
       label: 'Keep {officer} at the covert',
-      effects: [],
-      result: 'The place goes to one of {fane}’s officers, as places do. {officer} takes the notice down again.',
+      effects: [loyalty('officer', -1)],
+      result: 
+        'The place goes to one of {fane}’s officers, as places do. {officer} takes the notice down again, and is some days in forgetting it.',
     },
   ],
 }
@@ -502,8 +503,8 @@ const inspects: EventTemplate = {
       id: 'rebuke',
       label: 'Rebuke {dragon} before him',
       effects: [mend('dragon', 3)],
-      result:
-        '{barham} is soothed. {dragon} is not: it was only asking, nobody ever explains anything, and it does not feel in the least like flying.',
+      result: 
+        'The matter passes off, and {barham} drives home no worse disposed than he came. {dragon} is another matter: it was only asking, nobody ever explains anything, and it does not feel in the least like flying.',
     },
     {
       id: 'madeira',
@@ -516,11 +517,13 @@ const inspects: EventTemplate = {
   ],
 }
 
+const TABITHA = 'Tabitha Crane'
+
 const tabitha: Extract<Effect, { t: 'join' }> = {
   t: 'join',
   officer: {
     id: 'tabitha',
-    name: 'Tabitha Crane',
+    name: TABITHA,
     rank: 'ensign',
     gender: 'f',
     skill: 3,
@@ -536,25 +539,27 @@ const runaway: EventTemplate = {
   title: 'A Runaway',
   once: true,
   body:
-    'A girl of twelve has walked from Canterbury to the covert gate to be an aviator. Her name is Tabitha Crane, her uncle the saddler wants her back, and she has already told {dragon} everything that is wrong with its girth-straps. She is right about the girth-straps.',
+    `A girl of twelve has walked from Canterbury to the covert gate to be an aviator. Her name is ${TABITHA}, her uncle the saddler wants her back, and she has already told {dragon} everything that is wrong with its girth-straps. She is right about the girth-straps.`,
   ...staged((s, pick) =>
-    atHome(s).length && hands(s).length ? { dragon: pick(atHome(s)).id, officer: pick(hands(s)).id } : null,
+    atHome(s).length && hands(s).length
+      ? { ...people('wetherby'), dragon: pick(atHome(s)).id, officer: pick(hands(s)).id }
+      : null,
   ),
   options: [
     {
       id: 'take',
       label: 'Take her on as an ensign',
-      effects: [tabitha, renown(-1)],
-      result:
-        'The saddler complains to the magistrate, the magistrate to the Admiralty, and the Admiralty, wearily, to you. Ensign Crane sleeps in the harness-loft and already has the ground crew doing as they are told.',
+      effects: [tabitha, tier('wetherby', -1)],
+      result: 
+        'The saddler complains to the magistrate, the magistrate to the Admiralty, and the complaint comes to rest with {wetherby}, who can find no form for a girl who has enlisted herself. The new ensign sleeps in the harness-loft and already has the ground crew doing as they are told.',
     },
     {
       id: 'indentures',
       label: 'Buy out her indentures',
       needs: { coin: 10 },
       effects: [tabitha, coin(-10)],
-      result:
-        'Ten guineas buys out the saddler’s objections and his goodwill besides. Ensign Crane is entered on the books, and {dragon} has new girth-straps by the end of the week.',
+      result: 
+        'Ten guineas buys out the saddler’s objections and his goodwill besides. The new ensign is entered on the books in the regular way, and {dragon} has new girth-straps by the end of the week.',
     },
     {
       id: 'home',
@@ -592,8 +597,8 @@ const affair: EventTemplate = {
       id: 'b',
       label: 'Take {b}’s part',
       effects: [loyalty('b', 1), loyalty('a', -1)],
-      result:
-        'You hear both and find for {b}. {a} apologises, as ordered, and has since been polite to you in a way that is worse than a quarrel.',
+      result: 
+        'You hear both and find for {b}. {a} apologises, as ordered, and has since been so polite to you that the mess has begun to remark on it.',
     },
     {
       id: 'fists',
@@ -638,9 +643,9 @@ const beforeTheBoard: EventTemplate = {
     {
       id: 'record',
       label: 'Let the record speak',
-      effects: [],
-      result:
-        'You tell {officer} that a board worth standing before will know a good officer when it sees one. {officer} would like very much to believe it.',
+      effects: [loyalty('officer', -1)],
+      result: 
+        'You tell {officer} that a board worth standing before will know a good officer when it sees one. {officer} would like to believe it, and would have liked the coat better.',
     },
   ],
 }

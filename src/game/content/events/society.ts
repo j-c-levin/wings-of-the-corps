@@ -97,6 +97,7 @@ const inquiry: EventTemplate = {
   title: 'A Question Before the Board',
   body:
     'A convoy went unescorted off Flamborough Head for six hours, and the Admiralty wishes to know why. {fane} has told the clubs that {pike}’s wing was late. You carried the signals that day, and know that the wing was punctual and the signal was not.',
+  when: (s) => s.dragons.length > 0,
   cast: () => people('fane', 'pike', 'cray'),
   options: [
     {
@@ -139,15 +140,15 @@ const oliveBranch: EventTemplate = {
       label: 'Settle his note',
       needs: { coin: 20 },
       effects: fx(coin(-20), warm('fane')),
-      result:
-        'You pay {wexford}’s clerk and send {fane} the receipt. He calls you the best neighbour in the service, to several people, which from him is nearly as good as silence.',
+      result: 
+        'You pay {wexford}’s clerk and send {fane} the receipt. He thanks you handsomely, and for the present has one grievance the fewer to air before the board.',
     },
     {
       id: 'walk',
       label: 'Wish him good morning',
-      effects: [],
-      result:
-        'You tell {fane} that you are sorry for his embarrassment, and walk on. He laughs, quite pleasantly, and says that he will see you at the list.',
+      effects: [edge(-1)],
+      result: 
+        'You tell {fane} that you are sorry for his embarrassment, and walk on. He laughs, quite pleasantly, and by the week’s end a story about your candidate’s seat on a dragon has reached two members of the board.',
     },
     {
       id: 'tell',
@@ -252,7 +253,7 @@ const dragonToTea: EventTemplate = {
     '{ashcombe} has never met a dragon and feels the want of it. She proposes that {dragon} be brought to her lawn at Richmond on Sunday, where there will be ices, and a number of her friends behind the windows.',
   ...staged(
     (s, pick) => (sound(s).length ? { ...people('ashcombe', 'cray'), dragon: pick(sound(s)).id } : null),
-    (s) => tierOf(s, 'ashcombe') >= 0,
+    (s) => tierOf(s, 'ashcombe') >= 0 && tierOf(s, 'ashcombe') < 2,
   ),
   options: [
     {
@@ -273,20 +274,21 @@ const dragonToTea: EventTemplate = {
     {
       id: 'decline',
       label: 'Explain that dragons do not pay calls',
-      effects: [],
-      result:
-        '{ashcombe} writes that she quite understands. {dragon}, when told, wishes to know what an ice is, and why nobody thought to ask the dragon.',
+      effects: [tier('ashcombe', -1)],
+      result: 
+        '{ashcombe} writes that she quite understands, in the hand she keeps for tradesmen. {dragon}, when told, wishes to know what an ice is, and why nobody thought to ask the dragon.',
     },
   ],
 }
 
 const cardTable: EventTemplate = {
   id: 'card-table',
+  once: true,
   category: 'society',
   title: '{wexford}’s Card Table',
   body:
     '{wexford} plays whist on Tuesdays for stakes that would alarm a bishop, and has sent you a card. {fane} is of the party, playing on credit as usual, and you are placed at his table.',
-  when: (s) => tierOf(s, 'wexford') >= -1,
+  when: (s) => tierOf(s, 'wexford') >= -1 && tierOf(s, 'wexford') < 2,
   cast: () => people('wexford', 'fane'),
   options: [
     {
@@ -341,9 +343,9 @@ const footOfTheTable: EventTemplate = {
     {
       id: 'king',
       label: 'Give the King’s health and sit down',
-      effects: [],
-      result:
-        'Nobody can object to the King. {cray} looks at you as a man looks at a fish that has declined the hook, and the port goes round.',
+      effects: [renown(-1)],
+      result: 
+        'Nobody can object to the King. {cray} looks at you as a man looks at a fish that has declined the hook, and the junior end of the table, which had hoped for better, goes back to its port.',
     },
   ],
 }
@@ -376,8 +378,8 @@ const vacancy: EventTemplate = {
       id: 'neither',
       label: 'Decline to give an opinion',
       effects: [renown(-1)],
-      result:
-        'You write that you are no judge of victuallers. The Admiralty appoints a third man whom nobody wanted, and each of them supposes that you might have prevented it.',
+      result: 
+        'You write that you are no judge of victuallers. The Admiralty appoints a third man whom nobody wanted, and it is said in Whitehall that the commander at Dover has no opinions worth the asking.',
     },
   ],
 }
@@ -495,7 +497,7 @@ const pikeCalls: EventTemplate = {
   title: 'Captain Pike Calls',
   body:
     '{pike} lands in your clearing unannounced and takes his tea standing. He proposes that your two wings exchange patrol reports directly, plain and complete, without waiting a month for the Admiralty to lose them. He does not propose that {fane} be told.',
-  when: (s) => tierOf(s, 'pike') >= 0 && s.dragons.length > 0,
+  when: (s) => tierOf(s, 'pike') >= 0 && tierOf(s, 'pike') < 2 && s.dragons.length > 0,
   cast: () => people('pike', 'fane', 'wetherby'),
   options: [
     {
@@ -525,7 +527,7 @@ const pikeCalls: EventTemplate = {
 const returns: EventTemplate = {
   id: 'returns',
   category: 'society',
-  title: 'Sir Anthony’s Returns',
+  title: 'The Quarterly Returns',
   body:
     'The quarterly returns of beef consumed, harness condemned and leather expended are six weeks late, and {wetherby} has begun to sign himself ‘your obedient servant’ in a manner that is plainly a threat. The forms run to forty pages. So does the patrol you would have to give up to fill them in.',
   when: (s) => s.dragons.length > 0,
@@ -628,9 +630,9 @@ const inTheHouse: EventTemplate = {
     {
       id: 'omit',
       label: 'Beg to be left out',
-      effects: [],
-      result:
-        '{barham} holds up a Scottish covert instead, and tells you that modesty is a luxury for officers who have already been promoted.',
+      effects: [renown(-1)],
+      result: 
+        '{barham} holds up a Scottish covert instead, whose commander is in every newspaper by Friday. Modesty, he tells you, is a luxury for officers who have already been promoted.',
     },
   ],
 }
@@ -644,7 +646,11 @@ const berkeleySquare: EventTemplate = {
   body:
     '{ashcombe} is giving a small dinner for the First Lord’s sister, who chooses half the Admiralty’s opinions for it. She offers you one chair, to fill as you think best, and observes that young officers are remembered by those who have sat beside them.',
   ...staged(
-    (s, pick) => (freeHands(s).length ? { ...people('ashcombe'), officer: pick(freeHands(s)).id } : null),
+    (s, pick) => {
+      const guests = s.figures.filter((f) => f.role === 'admiralty' && f.tier >= -1)
+      if (!freeHands(s).length || !guests.length) return null
+      return { ...people('ashcombe'), officer: pick(freeHands(s)).id, guest: pick(guests).id }
+    },
     (s) => tierOf(s, 'ashcombe') >= 2 && listAhead(s),
   ),
   options: [
@@ -656,15 +662,15 @@ const berkeleySquare: EventTemplate = {
         '{officer} is placed beside the First Lord’s sister, answers eleven questions about dragons, and uses the right fork throughout. {ashcombe} reports that an impression was made.',
     },
     {
-      id: 'yourself',
-      label: 'Take the chair yourself',
-      effects: [renown(2)],
+      id: 'introduce',
+      label: 'Ask to be seated by {guest}',
+      effects: fx(warm('guest')),
       result:
-        'You dine very well and are asked your opinion of the war, which is afterwards repeated at the Admiralty as the First Lord’s own.',
+        '{guest} is of the party, and you are placed at his elbow. He finds, somewhat to his surprise, that an aviator can manage a fork and a conversation at once. {ashcombe} watches from the head of the table like a general whose flank attack has gone in.',
     },
     {
       id: 'list',
-      label: 'Take the chair, and talk of the list',
+      label: 'Go, and talk of the list',
       effects: [edge(1)],
       result:
         'You are not subtle, and {ashcombe} raises an eyebrow at the soup. But the First Lord’s sister now knows that your covert has a name going up, and she is a lady who repeats things.',

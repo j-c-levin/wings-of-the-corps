@@ -1,5 +1,6 @@
 import type { Effect, EventTemplate, GameState, Officer } from '../../types'
-import { BARNABY_ID } from './favours'
+import { ALL_ORDERS } from '../orders'
+import { BARNABY_ID, SAFE } from './favours'
 import {
   atHome,
   coin,
@@ -224,7 +225,7 @@ const barnabyServing = (s: GameState): boolean => hands(s).some((o) => o.id === 
 const signalBook: EventTemplate = {
   id: 'signal-book',
   category: 'consequence',
-  title: 'Mr Harcourt and the Signal-Book',
+  title: '{barnaby} and the Signal-Book',
   once: true,
   weight: 40,
   body:
@@ -265,7 +266,7 @@ const signalBook: EventTemplate = {
 const makingOfBarnaby: EventTemplate = {
   id: 'making-of-barnaby',
   category: 'consequence',
-  title: 'The Making of Mr Harcourt',
+  title: 'The Making of {barnaby}',
   once: true,
   weight: 40,
   body:
@@ -364,6 +365,102 @@ const promiseBroken: EventTemplate = {
   ],
 }
 
+const stoodAndLost: EventTemplate = {
+  id: 'stood-and-lost',
+  category: 'consequence',
+  title: 'Stood, and Passed Over',
+  weight: 40,
+  body:
+    'You promised {officer} the list, and you kept your word: the name went up, and the board preferred others. {officer} has taken it like an officer, which is to say silently. What the covert waits to learn is whether the promise was for one list or for an egg.',
+  ...staged((s) => {
+    const officer = due(s, 'kept', false).find((o) => o.rank !== 'captain')
+    return officer ? { officer: officer.id } : null
+  }),
+  options: [
+    {
+      id: 'again',
+      label: 'Promise the next list as well',
+      effects: (s, slots) => [loyalty('officer', 1), flag(promiseKey(slots.officer), s.nextList.number)],
+      result:
+        'You say that the name goes up again, and as often as it takes. {officer} thanks you in four words and goes back to work with rather more spring than the work requires.',
+    },
+    {
+      id: 'open',
+      label: 'Say the next name is open',
+      effects: (s, slots) => [settled('officer')(s, slots)],
+      result:
+        'You say that the promise was kept and the next list is a new question. {officer} allows that this is fair. It is the kind of fairness that is remembered.',
+    },
+  ],
+}
+
+const harriet = (s: GameState): Officer | undefined => s.officers.find((o) => o.id === 'harriet')
+
+function harrietInDanger(s: GameState): boolean {
+  if (harriet(s)?.status !== 'serving') return false
+  const hers = new Set(s.dragons.filter((d) => d.captainId === 'harriet').map((d) => d.id))
+  return s.active.some(
+    (a) =>
+      ALL_ORDERS.find((o) => o.id === a.templateId)?.stakes !== 'wounds' &&
+      (a.riderId === 'harriet' || a.dragonIds.some((id) => hers.has(id))),
+  )
+}
+
+const auntHears: EventTemplate = {
+  id: 'aunt-hears',
+  category: 'consequence',
+  title: 'Word Reaches Berkeley Square',
+  weight: 40,
+  body:
+    '{harriet} is at this moment somewhere over the French coast, on an order of the kind you gave your word she would be kept from. {ashcombe} has heard of it already, from somebody at the Admiralty who ought to know better. Her carriage is in the lane.',
+  when: (s) => !!s.flags[SAFE] && harrietInDanger(s),
+  cast: () => people('ashcombe', 'harriet'),
+  options: [
+    {
+      id: 'renew',
+      label: 'Beg her pardon, and renew the promise',
+      effects: [tier('ashcombe', -1)],
+      result:
+        'You say that it was necessity, and will not happen again. {ashcombe} accepts this as she would accept a second-best bonnet, and observes that a word given twice has generally been broken once.',
+    },
+    {
+      id: 'withdraw',
+      label: 'Tell her the promise is withdrawn',
+      effects: [tier('ashcombe', -2), loyalty('harriet', 1), flag(SAFE, 0)],
+      result:
+        'You say that her niece is a King’s officer, and that you were wrong ever to promise otherwise. {ashcombe} leaves without her tea. The covert has the story before her carriage is out of the lane, and it will be waiting for {harriet}.',
+    },
+  ],
+}
+
+const auntMourns: EventTemplate = {
+  id: 'aunt-mourns',
+  category: 'consequence',
+  title: 'A Call in Berkeley Square',
+  once: true,
+  weight: 40,
+  body:
+    'You promised {ashcombe} that {harriet} would be kept from the shooting, and {harriet} did not come home. The letter that must now be written is not one the Admiralty’s forms provide for.',
+  when: (s) => !!s.flags[SAFE] && harriet(s)?.status === 'dead',
+  cast: () => people('ashcombe', 'harriet'),
+  options: [
+    {
+      id: 'call',
+      label: 'Go to her yourself',
+      effects: [tier('ashcombe', -2), renown(-1), flag(SAFE, 0)],
+      result:
+        'You go up to town and say it to her face, which takes a morning. {ashcombe} hears you to the end and rings for the footman. The covert flew without its commander that day, and she will not be at home to you again this season.',
+    },
+    {
+      id: 'write',
+      label: 'Write, and stay with the covert',
+      effects: [tier('ashcombe', -3), flag(SAFE, 0)],
+      result:
+        'You write four lines, there being no more to say. They come back unopened, under cover from her man of business. {ashcombe} has taken up the Corps as a subject, and you as her text.',
+    },
+  ],
+}
+
 const wordToAnOfficer: EventTemplate = {
   id: 'word-to-an-officer',
   category: 'consequence',
@@ -395,8 +492,8 @@ const wordToAnOfficer: EventTemplate = {
       id: 'service',
       label: 'Say that the service came first',
       effects: (s, slots) => [loyalty('officer', -2), renown(1), settled('officer')(s, slots)],
-      result:
-        'You say that a commander sends up the name the covert needs, and makes no apology for it. It is thought very firm at the Admiralty. {officer} says ‘Sir’, and goes to find a pen.',
+      result: 
+        'You say that a commander sends up the name the covert needs, and makes no apology for it. It is thought very firm at the Admiralty. {officer} hears it standing, and goes to find a pen.',
     },
   ],
 }
@@ -477,6 +574,9 @@ export const CONSEQUENCES: EventTemplate[] = [
   promiseKept,
   promiseBroken,
   wordToAnOfficer,
+  stoodAndLost,
+  auntHears,
+  auntMourns,
   pledgeBroken,
   transfer,
 ]

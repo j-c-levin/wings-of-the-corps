@@ -286,7 +286,7 @@ export const ALL_ORDERS: OrderTemplate[] = [
     id: 'prisoner',
     title: 'A Prisoner for the Tower',
     body:
-      'A French officer of engineers, taken off Walcheren with his plans in his coat, is to be brought from Deal to London before his friends can arrange otherwise. He has given his parole, and the Admiralty does not believe in it.',
+      'A French officer of engineers, taken in a fishing-boat off Calais with his plans in his coat, is to be brought from Deal to London before his friends can arrange otherwise. He has given his parole, and the Admiralty does not believe in it.',
     asker: 'admiralty',
     difficulty: 2,
     stakes: 'wounds',

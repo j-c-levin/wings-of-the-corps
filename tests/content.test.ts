@@ -84,6 +84,60 @@ function resolvedSomewhere(e: EventTemplate): Effect[][] | null {
 
 const exercised = new Set<string>()
 
+function ledger(effects: Effect[]): Record<string, number> {
+  const v: Record<string, number> = {}
+  const add = (key: string, n: number) => (v[key] = (v[key] ?? 0) + n)
+  for (const e of effects) {
+    if (e.t === 'tier') add(`tier:${e.figure}`, e.by)
+    else if (e.t === 'renown') add('renown', e.by)
+    else if (e.t === 'coin') add('coin', e.by)
+    else if (e.t === 'record') add(`record:${e.officer}`, e.by)
+    else if (e.t === 'loyalty') add(`loyalty:${e.officer}`, e.by)
+    else if (e.t === 'listEdge') add('edge', e.by)
+    else if (e.t === 'mend') add(`fit:${e.dragon}`, -e.turns)
+    else if (e.t === 'join') add(`crew:${e.officer.id}`, 1)
+    else if (e.t === 'leave') add(`crew:${e.officer}`, -1)
+    else if (e.t === 'hold') (add('insured', 1), add(`career:${e.officer}`, -1))
+    else if (e.t === 'release') (add('insured', -1), add(`career:${e.officer}`, 1))
+    else if (e.t === 'queue') add(`owed:${e.event}`, -1)
+    else if (e.t === 'flag' && e.value > 0 && /^(promised:|safe:|pledge$)/.test(e.key)) add(`bound:${e.key}`, -1)
+  }
+  return v
+}
+
+function beats(a: Effect[], b: Effect[]): boolean {
+  const x = ledger(a)
+  const y = ledger(b)
+  const keys = [...new Set([...Object.keys(x), ...Object.keys(y)])]
+  return keys.every((k) => (x[k] ?? 0) >= (y[k] ?? 0)) && keys.some((k) => (x[k] ?? 0) > (y[k] ?? 0))
+}
+
+// Help from a friend at +2 may be a pure gain: these are the only options allowed to beat another outright.
+const GIFTS_AT_PLUS_TWO = new Set([
+  'friend-indeed/money',
+  'friend-indeed/word',
+  'friend-indeed/officer',
+  'berkeley-square/officer',
+  'berkeley-square/introduce',
+  'berkeley-square/list',
+  'returns/grace',
+  'wexford-terms/friendship',
+  'olive-branch/lean',
+])
+
+function dominations(s: GameState, e: EventTemplate, slots: Slots): string[] {
+  const effects = resolved(s, e, slots)
+  const found: string[] = []
+  e.options.forEach((a, i) =>
+    e.options.forEach((b, j) => {
+      if (i !== j && !GIFTS_AT_PLUS_TWO.has(`${e.id}/${a.id}`) && beats(effects[i], effects[j])) {
+        found.push(`${e.id}: ${a.id} beats ${b.id}`)
+      }
+    }),
+  )
+  return found
+}
+
 function futures(s: GameState): GameState[] {
   const later = structuredClone(s)
   later.turn += 12
@@ -103,7 +157,12 @@ function futures(s: GameState): GameState[] {
     returnsOn: errand.turn + privateOrder.awayTurns,
   })
   errand.flags[LAST_ERRAND] = errand.turn
-  return [later, afterList, stood, errand]
+  const grave = structuredClone(later)
+  const graveOrder = ALL_ORDERS.find((o) => o.stakes === 'officer')!
+  grave.active.push({ templateId: graveOrder.id, askerId: null, dragonIds: [], riderId: 'harriet', returnsOn: grave.turn + 1 })
+  const bereaved = structuredClone(later)
+  officer(bereaved, 'harriet').status = 'dead'
+  return [later, afterList, stood, errand, grave, bereaved]
 }
 
 function playThrough(s: GameState, trail: string[], deep: number): void {
@@ -120,6 +179,7 @@ function playThrough(s: GameState, trail: string[], deep: number): void {
   for (const o of view.options) expect(o.reason, `${where}/${o.id}`).not.toBe('Not possible now')
   const effects = resolved(s, e, s.current.slots).map((x) => JSON.stringify(x))
   expect(new Set(effects).size, `${where}: options differ`).toBe(effects.length)
+  expect(dominations(s, e, s.current.slots), where).toEqual([])
 
   for (const o of view.options.filter((x) => x.available)) {
     const t = structuredClone(s)
@@ -244,41 +304,7 @@ describe('the orders', () => {
     expect(ALL_ORDERS.filter((o) => o.notable).length).toBeGreaterThanOrEqual(5)
   })
 
-  it('use only the slots the engine binds', () => {
-    for (const o of ALL_ORDERS) {
-      for (const m of o.body.matchAll(SLOT)) expect(o.asker === 'patron' && m[1] === 'asker', `${o.id} body`).toBe(true)
-      for (const text of [o.success, o.failure]) {
-        for (const m of text.matchAll(SLOT)) {
-          expect(m[1] === 'dragon' || (o.asker === 'patron' && m[1] === 'asker'), `${o.id}: ${m[0]}`).toBe(true)
-        }
-      }
-      expect(o.title, o.id).not.toMatch(/[{}]/)
-      if (o.stakes === 'dragon') expect(o.difficulty, o.id).toBe(4)
-      if (o.stakes === 'officer') expect(o.difficulty, o.id).toBeGreaterThanOrEqual(2)
-      if (o.difficulty === 1) expect(o.stakes, o.id).toBe('wounds')
-    }
-    const wounds = ALL_ORDERS.filter((o) => o.stakes === 'wounds').length
-    expect(wounds).toBeGreaterThan(ALL_ORDERS.length / 2)
-  })
-
-  it('gate work for a pair or a combat dragon on the wing', () => {
-    const single = fixture(1, 'lean')
-    for (const o of ALL_ORDERS.filter((x) => x.dragons === 2 || x.minPower >= 2)) {
-      expect(o.when, o.id).toBeDefined()
-      expect(o.when!(single), o.id).toBe(false)
-    }
-    const offered = ALL_ORDERS.filter((o) => o.when?.(single) ?? true)
-    expect(offered.filter((o) => o.difficulty === 1).length).toBeGreaterThanOrEqual(4)
-  })
-
-  it('come about a third from patrons, with several notable', () => {
-    const share = ALL_ORDERS.filter((o) => o.asker === 'patron').length / ALL_ORDERS.length
-    expect(share).toBeGreaterThanOrEqual(0.25)
-    expect(share).toBeLessThanOrEqual(0.45)
-    expect(ALL_ORDERS.filter((o) => o.notable).length).toBeGreaterThanOrEqual(5)
-  })
-
-  it('use only the slots the engine binds', () => {
+  it('use only the slots the engine binds, and no pronoun for a patron who asks', () => {
     for (const o of ALL_ORDERS) {
       for (const m of o.body.matchAll(SLOT)) expect(o.asker === 'patron' && m[1] === 'asker', `${o.id} body`).toBe(true)
       for (const text of [o.success, o.failure]) {
@@ -296,6 +322,20 @@ describe('the orders', () => {
 })
 
 describe('events on a mid-mission covert', () => {
+  it('offer no option that is strictly better than another', () => {
+    const found: string[] = []
+    for (const variant of VARIANTS) {
+      const s = fixture(1, variant)
+      for (const e of ALL_EVENTS) {
+        if (e.category === 'opening') continue
+        if (e.category !== 'consequence' && !(e.when?.(s) ?? true)) continue
+        const slots = e.cast ? e.cast(s, (xs) => xs[0]) : {}
+        if (slots) found.push(...dominations(s, e, slots))
+      }
+    }
+    expect([...new Set(found)]).toEqual([])
+  })
+
   it('bind every slot their text names', () => {
     for (const e of DECK) {
       const named = new Set(textsOf(e).flatMap((t) => [...t.matchAll(SLOT)].map((m) => m[1])))
@@ -326,7 +366,7 @@ describe('events on a mid-mission covert', () => {
     for (const e of ALL_EVENTS) {
       const sentences = e.body.split(/[.?]['’]?(?:\s|$)/).filter((x) => x.trim().length > 0).length
       expect(sentences, `${e.id} body`).toBeGreaterThanOrEqual(2)
-      expect(sentences, `${e.id} body`).toBeLessThanOrEqual(5)
+      expect(sentences, `${e.id} body`).toBeLessThanOrEqual(4)
       for (const o of e.options) {
         expect(o.label.length, `${e.id}/${o.id}`).toBeLessThanOrEqual(48)
         expect(o.result, `${e.id}/${o.id}`).not.toMatch(/!/)
