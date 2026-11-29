@@ -24,7 +24,7 @@
   import Seal from './Seal.svelte'
   import Standing from './Standing.svelte'
   import { game } from './store.svelte'
-  import { ms, signed, still } from './words'
+  import { minus, ms, signed, still } from './words'
 
   let { s }: { s: GameState } = $props()
 
@@ -91,6 +91,11 @@
   function mine(fn: (g: GameState) => void) {
     ownAt = l.moves.length
     act(fn)
+  }
+
+  function keepSilent() {
+    ownAt = null
+    act(listHold)
   }
 
   let said = $derived(ownShown ? [ownShown, ...round] : round)
@@ -190,7 +195,7 @@
                 <span class="wash" class:down={moved.delta < 0} aria-hidden="true"></span>
               {/key}
             {/if}
-            <span class="score num" aria-label="standing {c.score}">{c.score}</span>
+            <span class="score num" aria-label="standing {minus(c.score)}">{minus(c.score)}</span>
             {#if c.isPlayer}
               <span class="pin"><Seal size={22} /></span>
             {/if}
@@ -277,7 +282,7 @@
             <span class={gift.available ? 'cost dear' : 'reason'}>{asked(gift.note, `your purse holds ${s.coin}`)}</span>
           </button>
 
-          <button class="option" class:shut={!hold.available} disabled={!hold.available} onclick={() => act(listHold)}>
+          <button class="option" class:shut={!hold.available} disabled={!hold.available} onclick={keepSilent}>
             <span class="label">Hold your peace</span>
             <span class={hold.available ? 'cost' : 'reason'}>{hold.note}</span>
           </button>

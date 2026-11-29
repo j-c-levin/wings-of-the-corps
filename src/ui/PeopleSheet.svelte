@@ -3,12 +3,14 @@
   import Seal from './Seal.svelte'
   import Sheet from './Sheet.svelte'
   import TierScale from './TierScale.svelte'
-  import { ROLES, signed, still, STRAINED, TIER_WORDS, TIERS } from './words'
+  import { minus, ROLES, signed, still, STRAINED, TIER_WORDS, TIERS } from './words'
 
   let { s, onclose }: { s: GameState; onclose: () => void } = $props()
 
   const ORDER: Figure['role'][] = ['patron', 'admiralty', 'rival']
   let groups = $derived(ORDER.map((role) => ({ role, people: s.figures.filter((f) => f.role === role) })))
+
+  const sentence = (line: string) => `${line.charAt(0).toUpperCase()}${line.slice(1)}${/[.!?]$/.test(line) ? '' : '.'}`
 
   function show(id: string) {
     document.getElementById(`figure-${id}`)?.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' })
@@ -59,8 +61,8 @@
             <h3 class="display">{f.name}</h3>
             <p class="title">{f.title}</p>
             <TierScale tier={f.tier} strained={f.strained} />
-            <p class="meaning"><b>{signed(f.tier)}.</b> {read.meaning}</p>
-            <p class="at-list"><span class="caps">At a list</span> {read.atList}</p>
+            <p class="meaning"><b>{signed(f.tier)}.</b> {minus(read.meaning)}</p>
+            <p class="at-list"><span class="caps">At a list</span> {minus(read.atList)}</p>
             {#if f.strained}
               <p class="strain">
                 <Seal size={22} cracked />
@@ -69,9 +71,10 @@
             {/if}
             <p class="blurb">{f.blurb}</p>
             {#if f.memory.length}
-              <ul class="memory" aria-label="{f.name} remembers">
+              <p class="caps remembers">{f.gender === 'f' ? 'She' : 'He'} remembers</p>
+              <ul class="memory">
                 {#each f.memory as line, i (i)}
-                  <li>{line}</li>
+                  <li class:grudge={line.startsWith('you ')}>{sentence(line)}</li>
                 {/each}
               </ul>
             {/if}
@@ -223,14 +226,24 @@
     line-height: 1.5;
     color: var(--ink-soft);
   }
+  .remembers {
+    margin-top: 12px;
+    color: var(--ink-soft);
+  }
   .memory {
-    margin-top: 10px;
-    padding-left: 12px;
-    border-left: 2px solid var(--rule);
-    font-size: var(--step--1);
-    font-style: italic;
-    line-height: 1.45;
+    margin-top: 3px;
+    font-size: 0.92rem;
+    line-height: 1.4;
     display: grid;
-    gap: 3px;
+  }
+  .memory li {
+    padding: 5px 0 5px 12px;
+    border-left: 3px solid var(--good);
+  }
+  .memory li + li {
+    margin-top: 3px;
+  }
+  .memory .grudge {
+    border-left-color: var(--bad);
   }
 </style>

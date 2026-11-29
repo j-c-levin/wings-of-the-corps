@@ -6,7 +6,6 @@
     dragonStatus,
     orderOdds,
     orderView,
-    type Change,
     type GameState,
     type Odds,
   } from '../game'
@@ -14,7 +13,7 @@
   import Changes from './Changes.svelte'
   import Seal from './Seal.svelte'
   import { game } from './store.svelte'
-  import { captainOf, ms, paragraphs, RANKS, signed, statusText } from './words'
+  import { captainOf, minus, ms, paragraphs, RANKS, signed, stakes, statusText } from './words'
 
   let { s }: { s: GameState } = $props()
 
@@ -30,7 +29,7 @@
   const PIPS: Record<Odds['word'], number> = { slight: 1, fair: 2, grave: 3, desperate: 4 }
   const same = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x))
   const percent = (p: number) => `${Math.round(p * 100)}%`
-  const plain = (cs: Change[]) => cs.map((c) => ({ ...c, detail: c.detail.replace(/ if it fails$/, '') }))
+  const listed = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`)
 
   let templateId = $derived(s.current?.kind === 'order' ? s.current.templateId : '')
   let ready = $derived(view !== null && view.choices.some((c) => same(c.dragonIds, chosen)))
@@ -38,6 +37,12 @@
   let away = $derived(view ? s.dragons.filter((d) => !view.freeDragons.some((f) => f.id === d.id)) : [])
   const dragonOf = (id: string) => s.dragons.find((d) => d.id === id)!
   let names = $derived(chosen.map((id) => dragonOf(id).name).join(' and '))
+  let ill = $derived(stakes(view?.failCost ?? []))
+  let aboard = $derived(
+    ready
+      ? [...chosen.map((id) => captainOf(dragonOf(id), s.officers)?.name ?? ''), ...(riderName ? [riderName] : [])].filter(Boolean)
+      : [],
+  )
 
   $effect(() => {
     if (game.problem) sealing = null
@@ -148,12 +153,13 @@
         <div class="riders">
           <button class="rider" aria-pressed={rider === null} disabled={sealing !== null} onclick={() => (rider = null)}>
             <b>No one</b>
-            <small>The captain flies alone</small>
+            <small>{view.dragons > 1 ? 'The captains fly alone' : 'The captain flies alone'}</small>
           </button>
           {#each view.riders as o (o.id)}
             <button class="rider" aria-pressed={rider === o.id} disabled={sealing !== null} onclick={() => (rider = o.id)}>
               <b>{o.name}</b>
-              <small>{RANKS[o.rank]}; skill {o.skill}, record {o.record}</small>
+              <small>{RANKS[o.rank]}</small>
+              <small>skill {o.skill}, record {minus(o.record)}</small>
             </button>
           {/each}
         </div>
@@ -165,13 +171,15 @@
       <section class="danger" aria-live="polite">
         <p class="word">
           <span class="caps">The danger</span>
+          <span class="pct"><b class="num">{percent(odds.success)}</b> to succeed</span>
+        </p>
+        <p class="word">
           <span class="display">{odds.word}</span>
           <span class="pips" aria-hidden="true">
             {#each [1, 2, 3, 4] as n (n)}
               <i class:on={n <= PIPS[odds.word]}></i>
             {/each}
           </span>
-          <span class="pct"><b class="num">{percent(odds.success)}</b> to succeed</span>
         </p>
         <p class="stake">At stake: <b>{odds.atStake}</b>.</p>
       </section>
@@ -185,7 +193,35 @@
         </section>
         <section class="ill">
           <h2 class="caps">If it goes ill</h2>
-          <Changes changes={plain(view.failCost)} />
+          <Changes changes={ill.plain} />
+          {#if ill.bodies.length}
+            <ul class="bodies">
+              {#each ill.bodies as b, i (i)}
+                <li>
+                  <b>{b.label}</b>
+                  <span class="fate">{b.detail}</span>
+                  {#if b.chance}
+                    <span class="odds num">{b.chance}</span>
+                  {/if}
+                </li>
+              {/each}
+            </ul>
+          {/if}
+          {#if ill.captain}
+            <p class="fall">
+              {#if aboard.length}Aboard: <b>{listed(aboard)}</b>.{/if}
+              If a captain falls, {ill.captain}.
+            </p>
+          {/if}
+          {#if ill.kin.length}
+            <ul class="kin">
+              {#each ill.kin as k (k.officer)}
+                <li class:live={aboard.includes(k.officer)}>
+                  <b>{k.figure}</b> {minus(k.cost)} if {k.officer} falls{#if aboard.includes(k.officer)}<span class="sr">; aboard as it stands</span>{/if}
+                </li>
+              {/each}
+            </ul>
+          {/if}
         </section>
       </div>
     {/if}
@@ -315,6 +351,7 @@
     font-size: 0.9rem;
   }
   .rider small {
+    white-space: nowrap;
     font-size: 0.74rem;
     font-style: italic;
     color: var(--ink-soft);
@@ -333,11 +370,9 @@
   .word {
     display: flex;
     align-items: baseline;
-    flex-wrap: wrap;
     gap: 2px 10px;
   }
   .word .caps {
-    flex-basis: 100%;
     color: var(--ink-soft);
   }
   .word .display {
@@ -384,6 +419,54 @@
   .outcomes :global(.changes) {
     font-size: 0.94rem;
     gap: 3px 14px;
+  }
+  .bodies {
+    margin-top: 7px;
+    border-top: 1px solid var(--bad);
+    font-size: 0.92rem;
+    line-height: 1.3;
+  }
+  .bodies li {
+    display: flex;
+    align-items: baseline;
+    gap: 4px 8px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--rule);
+    color: var(--bad);
+  }
+  .bodies .fate {
+    margin-left: auto;
+    text-align: right;
+  }
+  .bodies .odds {
+    flex: none;
+    padding: 1px 6px 2px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    white-space: nowrap;
+    color: var(--paper);
+    background: var(--bad);
+    border-radius: 2px;
+  }
+  .fall {
+    margin-top: 7px;
+    font-size: var(--step--1);
+    line-height: 1.4;
+    color: var(--ink);
+  }
+  .kin {
+    margin-top: 5px;
+    display: grid;
+    gap: 1px;
+    font-size: var(--step--1);
+    font-style: italic;
+    line-height: 1.4;
+    color: var(--ink-soft);
+  }
+  .kin .live {
+    font-style: normal;
+    font-weight: 700;
+    color: var(--bad);
   }
   .more {
     flex: none;

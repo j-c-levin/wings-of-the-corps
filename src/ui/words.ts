@@ -1,4 +1,5 @@
-import type { Dragon, Figure, Officer, Rank, StandingWord, Tier } from '../game'
+import { BREED_NAMES } from '../game'
+import type { Breed, Change, Dragon, Figure, GameState, Officer, Rank, StandingWord, Tier } from '../game'
 
 export const TIERS: Tier[] = [3, 2, 1, 0, -1, -2, -3]
 
@@ -52,7 +53,65 @@ export const STANDING_LINES: Record<StandingWord, string> = {
   'patience nearly spent': 'Far below what is expected, or below it too long. You are about to be relieved.',
 }
 
-export const captainOf = (d: Dragon, officers: Officer[]): Officer | undefined =>
+export const minus = (text: string | number): string => String(text).replace(/(^|[\s(])-(?=\d)/g, '$1−')
+
+export interface Stakes {
+  plain: Change[]
+  bodies: { label: string; detail: string; chance: string | null }[]
+  captain: string | null
+  kin: { figure: string; cost: string; officer: string }[]
+}
+
+export function stakes(failCost: Change[]): Stakes {
+  const out: Stakes = { plain: [], bodies: [], captain: null, kin: [] }
+  for (const c of failCost) {
+    const detail = c.detail.replace(/,? if it fails$/, '')
+    const chance = /^(.*) \((1 in \d+)\)$/.exec(detail)
+    const kin = /^(-\d+) if (.+) falls$/.exec(detail)
+    if (c.label === 'If a captain falls') out.captain = detail
+    else if (kin) out.kin.push({ figure: c.label, cost: kin[1], officer: kin[2] })
+    else if (chance) out.bodies.push({ label: c.label, detail: chance[1], chance: chance[2] })
+    else if (detail.startsWith('grounded ')) out.bodies.push({ label: c.label, detail, chance: null })
+    else out.plain.push({ ...c, detail })
+  }
+  if (!out.bodies.some((b) => b.chance)) {
+    out.plain.push(...out.bodies.map((b) => ({ label: b.label, detail: b.detail, tone: 'bad' as const })))
+    out.bodies = []
+  }
+  return out
+}
+
+export interface Fallen {
+  name: string
+  kind: 'officer' | 'dragon'
+  breed: Breed | null
+  line: string
+}
+
+export function fallen(s: GameState, changes: Change[]): { lost: Fallen[]; rest: Change[] } {
+  const lost: Fallen[] = []
+  const rest: Change[] = []
+  for (const c of changes) {
+    const o = c.detail === 'killed' ? s.officers.find((x) => x.name === c.label && x.status === 'dead') : undefined
+    const d = c.detail === 'lost' ? s.lostDragons.find((x) => x.startsWith(`${c.label} the `)) : undefined
+    if (o) {
+      const kin = s.figures.find((f) => f.id === o.kinOf)
+      const rank = `${RANKS[o.rank]}${kin ? `, kin to ${kin.name}` : ''}.`
+      lost.push({
+        name: o.name,
+        kind: 'officer',
+        breed: null,
+        line: o.deeds.length ? `${rank} On the record: ${o.deeds.join('; ')}.` : rank,
+      })
+    } else if (d) {
+      const breed = (Object.keys(BREED_NAMES) as Breed[]).find((b) => d.endsWith(` the ${BREED_NAMES[b]}`)) ?? null
+      lost.push({ name: c.label, kind: 'dragon', breed, line: breed ? `${BREED_NAMES[breed]}.` : '' })
+    } else rest.push(c)
+  }
+  return { lost, rest }
+}
+
+export const captainOf =(d: Dragon, officers: Officer[]): Officer | undefined =>
   officers.find((o) => o.id === d.captainId)
 
 export const paragraphs = (text: string): string[] => text.split(/\n\s*\n/).filter(Boolean)

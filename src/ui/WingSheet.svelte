@@ -2,7 +2,7 @@
   import { breedView, BREED_NAMES, dragonStatus, type GameState, type Officer } from '../game'
   import BreedMark from './BreedMark.svelte'
   import Sheet from './Sheet.svelte'
-    import { captainOf, RANKS, signed, statusText } from './words'
+  import { captainOf, minus, RANKS, signed, statusText } from './words'
 
   let { s, onclose }: { s: GameState; onclose: () => void } = $props()
 
@@ -51,7 +51,7 @@
         </header>
         <dl class="figures">
           <div><dt>Skill</dt><dd>{o.skill}</dd></div>
-          <div><dt>Record</dt><dd>{o.record}</dd></div>
+          <div><dt>Record</dt><dd>{minus(o.record)}</dd></div>
           <div><dt>Loyalty</dt><dd>{signed(o.loyalty)}</dd></div>
         </dl>
         {#if flies(o)}
@@ -77,11 +77,16 @@
     {/each}
   </section>
 
-  {#if lost.length}
+  {#if lost.length || s.lostDragons.length}
     <section>
       <h2 class="caps">Struck from the roll</h2>
+      {#each s.lostDragons as d, i (i)}
+        <p class="struck"><b>{d}</b><span>Lost to the Corps</span></p>
+      {/each}
       {#each lost as o (o.id)}
-        <p class="struck"><b>{o.name}</b>, {RANKS[o.rank].toLowerCase()}: {o.status === 'dead' ? 'killed in service' : 'left the wing'}</p>
+        <p class="struck">
+          <b>{o.name}</b><span>{RANKS[o.rank]}, {o.status === 'dead' ? 'killed in service' : 'left the wing'}</span>
+        </p>
       {/each}
     </section>
   {/if}
@@ -232,12 +237,20 @@
     content: '\2014\00a0';
   }
   .struck {
+    display: grid;
     padding: 10px 0;
     border-bottom: 1px solid var(--rule);
-    color: var(--ink-soft);
   }
   .struck b {
-    text-decoration: line-through;
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: 1.4rem;
+    line-height: 1.15;
+  }
+  .struck span {
+    font-size: var(--step--1);
+    font-style: italic;
+    color: var(--ink-soft);
   }
   footer {
     margin-top: 28px;

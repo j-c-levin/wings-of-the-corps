@@ -3,7 +3,7 @@
   import BreedNote from './BreedNote.svelte'
   import Seal from './Seal.svelte'
   import { game } from './store.svelte'
-  import { ms, RANKS, signed } from './words'
+  import { minus, ms, RANKS, signed } from './words'
 
   let { s }: { s: GameState } = $props()
 
@@ -67,7 +67,7 @@
       >
         <span class="label">Put forward {o.name}</span>
         <span class="about">
-          {RANKS[o.rank]}; <b>record {o.record}</b>{#if o.deeds.length}: <i>{o.deeds.join('; ')}</i>{/if}
+          {RANKS[o.rank]}; <b>record {minus(o.record)}</b>{#if o.deeds.length}: <i>{o.deeds.join('; ')}</i>{/if}
         </span>
         {#if f}
           <span class="about kin">

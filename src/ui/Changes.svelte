@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Change } from '../game'
+  import { minus } from './words'
 
   let {
     changes,
@@ -25,7 +26,7 @@
           {/if}
         </svg>
         <span class="sr">{SAID[c.tone]}:</span>
-        <span class="what"><b>{c.label}</b> {c.detail}</span>
+        <span class="what"><b>{c.label}</b> {minus(c.detail)}</span>
       </span>
     {/each}
   </span>

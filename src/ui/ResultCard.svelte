@@ -3,7 +3,7 @@
   import Changes from './Changes.svelte'
   import Seal from './Seal.svelte'
   import { game } from './store.svelte'
-  import { paragraphs } from './words'
+  import { minus, paragraphs } from './words'
 
   let { s }: { s: GameState } = $props()
   let r = $derived(s.result)
@@ -16,7 +16,7 @@
     <h1 class="card-title" tabindex="-1" data-head>{r.title}</h1>
     <div class="card-body">
       {#each paragraphs(r.text) as p, i (i)}
-        <p>{p}</p>
+        <p>{minus(p)}</p>
       {/each}
     </div>
     {#if r.changes.length}

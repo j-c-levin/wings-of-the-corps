@@ -2,8 +2,10 @@
   import type { Ending, GameState } from '../game'
   import BreedMark from './BreedMark.svelte'
   import Changes from './Changes.svelte'
+  import Losses from './Losses.svelte'
   import Seal from './Seal.svelte'
   import { game } from './store.svelte'
+  import { fallen, minus } from './words'
 
   let { s }: { s: GameState } = $props()
 
@@ -49,10 +51,14 @@
       <section class="last">
         <h2 class="caps">The last reports</h2>
         {#each s.reports as r, i (i)}
+          {@const f = fallen(s, r.changes)}
           <div class="report">
             <h3 class="display">{r.title}</h3>
             <p>{r.text}</p>
-            <Changes changes={r.changes} />
+            {#if f.lost.length}
+              <Losses lost={f.lost} />
+            {/if}
+            <Changes changes={f.rest} />
           </div>
         {/each}
       </section>
@@ -69,7 +75,7 @@
           </p>
         {/if}
         {#each rest as p, i (i)}
-          <p>{p}</p>
+          <p>{minus(p)}</p>
         {/each}
       </section>
     {/if}

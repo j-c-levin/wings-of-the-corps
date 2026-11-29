@@ -2,10 +2,12 @@
   import type { GameState } from '../game'
   import Changes from './Changes.svelte'
   import EventCard from './EventCard.svelte'
+  import Losses from './Losses.svelte'
   import OrderCard from './OrderCard.svelte'
   import PutForwardCard from './PutForwardCard.svelte'
   import ResultCard from './ResultCard.svelte'
   import Standing from './Standing.svelte'
+  import { fallen } from './words'
 
   let { s }: { s: GameState } = $props()
 
@@ -20,11 +22,15 @@
       {#if s.phase === 'event' && s.reports.length}
         <section class="reports" aria-label="Come back this turn">
           {#each s.reports as r, i (i)}
-            <article class="paper report arrive" style:animation-delay="{i * 90}ms">
+            {@const f = fallen(s, r.changes)}
+            <article class="paper report arrive" class:mourning={f.lost.length} style:animation-delay="{i * 90}ms">
               <p class="caps head">Returned</p>
               <h2 class="display">{r.title}</h2>
               <p class="text">{r.text}</p>
-              <Changes changes={r.changes} />
+              {#if f.lost.length}
+                <Losses lost={f.lost} />
+              {/if}
+              <Changes changes={f.rest} />
             </article>
           {/each}
         </section>
@@ -63,6 +69,18 @@
     padding: 12px 16px 14px;
     background-color: var(--paper-shade);
     transform-origin: top left;
+  }
+  .report.mourning {
+    margin-inline: 0;
+    padding: 24px 24px 22px;
+    background-color: var(--paper);
+    box-shadow:
+      inset 0 0 0 3px var(--paper),
+      inset 0 0 0 9px var(--pitch),
+      0 14px 26px -16px var(--shadow);
+  }
+  .report.mourning h2 {
+    font-size: var(--step-2);
   }
   .report .head {
     color: var(--ink-soft);
