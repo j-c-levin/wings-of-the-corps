@@ -54,7 +54,7 @@ export const EGGS_BY_LIST: Record<number, { count: number; fixed: Breed[]; pool:
 
 export const FIELD_BY_LIST: Record<number, { size: number; open: [number, number]; lift: [number, number] }> = {
   2: { size: 5, open: [1, 4], lift: [0, 2] },
-  3: { size: 6, open: [2, 7], lift: [0, 2] },
+  3: { size: 6, open: [2, 6], lift: [0, 2] },
   4: { size: 6, open: [4, 10], lift: [0, 3] },
 }
 
