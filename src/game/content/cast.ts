@@ -1,4 +1,4 @@
-import type { Figure, Officer } from '../types'
+import type { Breed, Figure, Officer } from '../types'
 
 export const PATRON_A_ID = 'barham'
 export const PATRON_B_ID = 'ashcombe'
@@ -121,4 +121,29 @@ export const TEMPERS = [
 export const RIVAL_CANDIDATE_NAMES = [
   'Lt. Augustus Fitch', 'Lt. Rupert Calloway', 'Lt. Mary Dunstan', 'Lt. Basil Hartley',
   'Lt. Cecil Wrenn', 'Lt. Dorothea Quill', 'Lt. Frederick Lowe', 'Lt. Isabel Marchmont',
+]
+
+export const OUTSIDER_BACKERS = [
+  'Lord Ormsby', 'Commodore Lenton', 'The Bishop of Ely', 'Sir Walter Pryce',
+  'The Duchess of Arlesford', 'General Tolland', 'Mr Alderman Coote', 'Lady Penrose',
+]
+
+export const BREED_NAMES: Record<Breed, string> = {
+  winchester: 'Winchester',
+  greyling: 'Greyling',
+  greyCopper: 'Grey Copper',
+  yellowReaper: 'Yellow Reaper',
+}
+
+export const JUNIOR_POOL: { name: string; gender: 'm' | 'f' }[] = [
+  { name: 'Ned Furlong', gender: 'm' },
+  { name: 'Peggy Ainslie', gender: 'f' },
+  { name: 'Hal Mortimer', gender: 'm' },
+  { name: 'Susan Treadwell', gender: 'f' },
+  { name: 'Davy Kettering', gender: 'm' },
+  { name: 'Lucy Brand', gender: 'f' },
+  { name: 'Owen Pritchard', gender: 'm' },
+  { name: 'Bess Hollins', gender: 'f' },
+  { name: 'Kit Somers', gender: 'm' },
+  { name: 'Nan Fairley', gender: 'f' },
 ]

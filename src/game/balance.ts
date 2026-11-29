@@ -23,6 +23,9 @@ export const CALL_LIFT = { 1: 2, 2: 4, 3: 6 }
 export const HOSTILE_PUSH = { '-1': 1, '-2': 2, '-3': 3 }
 export const SPEAK_COST = 4, SPEAK_LIFT = 2, GIFT_COST = 15, GIFT_LIFT = 1
 export const KIN_BONUS = 1
+export const CALLS_PER_LIST = 2
+export const NO_MORE_LISTS = 9999
+export const JUNIORS = [1, 2], JUNIOR_SKILL = [2, 4]
 export const ORDER_SHARE = 0.45
 export const EVENT_GAP = 8
 export const QUIET_COST = 10
@@ -34,3 +37,17 @@ export const EGGS_BY_LIST: Record<number, { count: number; fixed: Breed[]; pool:
   3: { count: 3, fixed: ['greyCopper'], pool: ALL_BREEDS },
   4: { count: 3, fixed: ['yellowReaper'], pool: ALL_BREEDS },
 }
+
+export const FIELD_BY_LIST: Record<number, { size: number; open: [number, number]; lift: [number, number] }> = {
+  2: { size: 5, open: [1, 5], lift: [0, 2] },
+  3: { size: 6, open: [3, 8], lift: [0, 2] },
+  4: { size: 6, open: [5, 11], lift: [0, 3] },
+}
+
+export const SCRIPTED_FIELD: { score: number; lifts: number[] }[] = [
+  { score: 8, lifts: [1, 1, 1] },
+  { score: 7, lifts: [1, 0, 1] },
+  { score: 2, lifts: [0, -3, 0] },
+  { score: 1, lifts: [0, 0, -2] },
+  { score: 0, lifts: [1, -2, 0] },
+]

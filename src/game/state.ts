@@ -3,6 +3,8 @@ import {
   EXPECT_SHARE,
   LIST_EVERY,
   LIST_TURNS,
+  MAX_DRAGONS,
+  NO_MORE_LISTS,
   POWER,
   RENOWN_GOAL,
   STANDING_MARGIN,
@@ -100,7 +102,8 @@ export function scheduleNextList(s: GameState): void {
   const eggs: Breed[] = [...table.fixed]
   while (eggs.length < table.count) eggs.push(pick(s, table.pool))
   eggs.sort((a, b) => POWER[b] - POWER[a])
-  s.nextList = { number, onTurn: Math.max(planned, s.turn + 1), eggs }
+  const onTurn = s.dragons.length >= MAX_DRAGONS ? NO_MORE_LISTS : Math.max(planned, s.turn + 1)
+  s.nextList = { number, onTurn, eggs }
 }
 
 export function sitOutList(s: GameState): Change[] {

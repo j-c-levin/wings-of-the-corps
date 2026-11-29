@@ -1,7 +1,20 @@
-import { describe, expect, it, vi } from 'vitest'
-import { EGGS_BY_LIST, EXPECT_CREEP, EXPECT_CREEP_FROM, LIST_TURNS } from '../src/game/balance'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { EGGS_BY_LIST, EXPECT_CREEP, EXPECT_CREEP_FROM, LIST_TURNS, MAX_DRAGONS } from '../src/game/balance'
 import { choose, currentView } from '../src/game/events'
-import { openList } from '../src/game/list'
+import {
+  callPreview,
+  giftPreview,
+  holdPreview,
+  listAdvance,
+  listCall,
+  listClaim,
+  listGift,
+  listHold,
+  listSpeak,
+  listStanding,
+  openList,
+  speakPreview,
+} from '../src/game/list'
 import { ORDERS, acceptOrder, declineOrder, orderView } from '../src/game/orders'
 import { eligibleCandidates, officer, scheduleNextList, standingRead } from '../src/game/state'
 import { continueTurn, newMission, putForward } from '../src/game/turn'
@@ -10,7 +23,9 @@ import type { GameState } from '../src/game/types'
 vi.mock('../src/game/list', async () => {
   const { officer, scheduleNextList } =
     await vi.importActual<typeof import('../src/game/state')>('../src/game/state')
+  const actual = await vi.importActual<typeof import('../src/game/list')>('../src/game/list')
   return {
+    ...actual,
     openList: vi.fn((s: GameState) => {
       if (s.candidateId) {
         officer(s, s.candidateId).rank = 'captain'
@@ -240,7 +255,22 @@ function playRandomly(s: GameState, next: () => number): void {
     const xs = eligibleCandidates(s)
     return putForward(s, xs.length && next() < 0.8 ? pick(xs).id : null)
   }
+  if (s.phase === 'list') return playList(s, pick)
   throw new Error(`stuck in phase ${s.phase}`)
+}
+
+function playList(s: GameState, pick: <T>(xs: T[]) => T): void {
+  const stage = s.list!.stage
+  if (stage === 'claim') return listClaim(s, pick(listStanding(s).eggsLeft))
+  if (stage !== 'player') return listAdvance(s)
+  const moves = [
+    ...s.figures.filter((f) => callPreview(s, f.id).available).map((f) => () => listCall(s, f.id)),
+    ...(speakPreview(s).available ? [() => listSpeak(s)] : []),
+    ...(giftPreview(s).available ? [() => listGift(s)] : []),
+    ...(holdPreview(s).available ? [() => listHold(s)] : []),
+  ]
+  expect(moves.length).toBeGreaterThan(0)
+  pick(moves)()
 }
 
 describe('a random mission', () => {
@@ -255,5 +285,37 @@ describe('a random mission', () => {
       }
       expect(JSON.parse(JSON.stringify(s))).toEqual(s)
     }
+  })
+})
+
+describe('a random mission with real lists', () => {
+  beforeEach(async () => {
+    const actual = await vi.importActual<typeof import('../src/game/list')>('../src/game/list')
+    vi.mocked(openList).mockImplementation(actual.openList)
+  })
+  afterEach(() => vi.mocked(openList).mockReset())
+
+  it('plays 60 turns for seeds 1–50 through every list without throwing', () => {
+    let lists = 0
+    let later = 0
+    for (let seed = 1; seed <= 50; seed++) {
+      const s = newMission(seed)
+      const next = rng(seed * 104729)
+      let continues = 0
+      while (continues < 60 && s.phase !== 'ended') {
+        if (s.phase === 'result') continues++
+        if (s.phase === 'list' && s.list!.stage === 'room' && s.list!.round === 1 && s.list!.moves.length === 0) {
+          lists++
+          if (s.list!.number > 1) later++
+          expect(JSON.parse(JSON.stringify(s))).toEqual(s)
+        }
+        playRandomly(s, next)
+      }
+      expect(s.chronicle.find((line) => line.includes('list 1,'))).toMatch(/won a Winchester/)
+      expect(s.dragons.length).toBeLessThanOrEqual(MAX_DRAGONS)
+      expect(JSON.parse(JSON.stringify(s))).toEqual(s)
+    }
+    expect(lists).toBeGreaterThan(50)
+    expect(later).toBeGreaterThan(0)
   })
 })

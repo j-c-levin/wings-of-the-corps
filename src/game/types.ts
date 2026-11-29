@@ -157,11 +157,13 @@ export interface ListState {
   rounds: number
   stage: 'room' | 'player' | 'claim' | 'hatch' | 'done'
   moves: ListMove[]
+  pending: ListMove[]
   callsMade: Record<string, number>
   spoke: boolean
   gifted: boolean
   won: Breed | null
   account: string[]
+  changes: Change[]
 }
 
 export interface GameState {
