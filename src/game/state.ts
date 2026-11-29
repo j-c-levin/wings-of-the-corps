@@ -11,7 +11,7 @@ import {
 } from './balance'
 import { FIGURES, STARTING_OFFICERS } from './content/cast'
 import { pick } from './rng'
-import type { Breed, Dragon, Figure, GameState, Officer, Tier } from './types'
+import type { Breed, Change, Dragon, Figure, GameState, Officer, Tier } from './types'
 
 export function baseState(seed: number): GameState {
   return {
@@ -101,4 +101,13 @@ export function scheduleNextList(s: GameState): void {
   while (eggs.length < table.count) eggs.push(pick(s, table.pool))
   eggs.sort((a, b) => POWER[b] - POWER[a])
   s.nextList = { number, onTurn: Math.max(planned, s.turn + 1), eggs }
+}
+
+export function sitOutList(s: GameState): Change[] {
+  return s.officers
+    .filter((o) => o.status === 'serving' && o.heldForDragonId !== null)
+    .map((o) => {
+      o.loyalty -= 1
+      return { label: o.name, detail: 'loyalty -1, held back from the list', tone: 'bad' }
+    })
 }

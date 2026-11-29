@@ -1,6 +1,7 @@
 import {
   BASE_SUCCESS,
   DECLINE_RENOWN,
+  EVENT_GAP,
   DRAGON_LOSS,
   FAIL_RENOWN,
   ODDS_CEIL,
@@ -70,6 +71,8 @@ export function orderOdds(
   return { success, word: oddsWord(success), atStake: AT_STAKE[t.stakes] }
 }
 
+const seenKey = (id: string) => `order:${id}`
+
 function patronsWhoMayAsk(s: GameState): Figure[] {
   return s.figures.filter((f) => f.role === 'patron' && f.tier >= -1 && f.tier <= 2)
 }
@@ -77,11 +80,14 @@ function patronsWhoMayAsk(s: GameState): Figure[] {
 export function offerOrder(s: GameState): boolean {
   const flying = new Set(s.active.map((a) => a.templateId))
   const askers = patronsWhoMayAsk(s)
-  const eligible = Object.values(ORDERS).filter(
-    (t) => !flying.has(t.id) && (t.asker === 'admiralty' || askers.length > 0) && (t.when?.(s) ?? true),
-  )
+  const eligible = Object.values(ORDERS).filter((t) => {
+    const seen = s.seen[seenKey(t.id)]
+    if (flying.has(t.id) || (seen !== undefined && s.turn - seen < EVENT_GAP)) return false
+    return (t.asker === 'admiralty' || askers.length > 0) && (t.when?.(s) ?? true)
+  })
   if (eligible.length === 0) return false
   const t = pick(s, eligible)
+  s.seen[seenKey(t.id)] = s.turn
   s.current = { kind: 'order', templateId: t.id, askerId: t.asker === 'patron' ? pick(s, askers).id : null }
   s.phase = 'event'
   return true
@@ -196,6 +202,12 @@ function loseDragon(s: GameState, d: Dragon, changes: Change[], lines: string[])
   for (const o of s.officers) if (o.heldForDragonId === d.id) o.heldForDragonId = null
   changes.push({ label: d.name, detail: 'lost', tone: 'bad' })
   lines.push(`${d.name} is lost to the Corps.`)
+  const captain = officer(s, d.captainId)
+  if (captain.status === 'serving') {
+    captain.rank = 'lieutenant'
+    captain.deeds.push(`Lost ${d.name}`)
+    changes.push({ label: captain.name, detail: 'lieutenant again', tone: 'bad' })
+  }
 }
 
 function resolveOne(s: GameState, a: ActiveOrder): void {

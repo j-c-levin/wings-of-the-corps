@@ -2,7 +2,7 @@ import { EXPECT_CREEP, EXPECT_CREEP_FROM } from './balance'
 import { OPENING_ID, instantiate, pickNext, present } from './events'
 import { openList } from './list'
 import { resolveReturns } from './orders'
-import { baseState, checkEnding, eligibleCandidates, scheduleNextList } from './state'
+import { baseState, checkEnding, eligibleCandidates, scheduleNextList, sitOutList } from './state'
 import type { GameState } from './types'
 
 export function newMission(seed: number): GameState {
@@ -43,18 +43,25 @@ export function putForward(s: GameState, officerId: string | null): void {
     if (!eligible.some((o) => o.id === officerId)) throw new Error(`${officerId} cannot be put forward`)
     s.candidateId = officerId
     s.current = null
-    return openList(s)
+    try {
+      return openList(s)
+    } catch (e) {
+      s.candidateId = null
+      s.current = { kind: 'putForward' }
+      throw e
+    }
   }
   const passed = s.nextList.number
   const text =
     eligible.length === 0
       ? 'You had no officer to put forward: every one is a captain already, held beside a dragon, or gone. The list passed without you.'
       : 'You stood aside, and the list passed without you.'
+  const changes = sitOutList(s)
   scheduleNextList(s)
   s.result = {
     title: 'The List Passes',
     text,
-    changes: [{ label: 'The next list', detail: `turn ${s.nextList.onTurn}`, tone: 'neutral' }],
+    changes: [...changes, { label: 'The next list', detail: `turn ${s.nextList.onTurn}`, tone: 'neutral' }],
   }
   s.chronicle.push(`Turn ${s.turn}: list ${passed} passed without a candidate of yours.`)
   s.current = null

@@ -94,7 +94,7 @@ export function pickNext(s: GameState): void {
 }
 
 function effectsOf(s: GameState, o: OptionTemplate, slots: Slots): Effect[] {
-  return typeof o.effects === 'function' ? o.effects(s, slots) : o.effects
+  return typeof o.effects === 'function' ? o.effects(structuredClone(s), slots) : o.effects
 }
 
 export function optionAvailability(
@@ -113,7 +113,8 @@ export function optionAvailability(
     }
   }
   try {
-    applyEffects(structuredClone(s), effectsOf(s, o, slots), slots)
+    const trial = structuredClone(s)
+    applyEffects(trial, effectsOf(trial, o, slots), slots)
   } catch {
     return { available: false, reason: 'Not possible now' }
   }
@@ -153,15 +154,17 @@ export function currentView(
   return {
     title: fill(t.title, c.slots, s),
     body: fill(t.body, c.slots, s),
-    options: t.options.map((o) => ({
-      id: o.id,
-      label: fill(o.label, c.slots, s),
-      ...optionAvailability(s, o, c.slots),
-      changes: [
-        ...previewEffects(s, effectsOf(s, o, c.slots), c.slots),
-        ...sponsorChanges(s, t.id, o.id, false),
-      ],
-    })),
+    options: t.options.map((o) => {
+      const availability = optionAvailability(s, o, c.slots)
+      return {
+        id: o.id,
+        label: fill(o.label, c.slots, s),
+        ...availability,
+        changes: availability.available
+          ? [...previewEffects(s, effectsOf(s, o, c.slots), c.slots), ...sponsorChanges(s, t.id, o.id, false)]
+          : [],
+      }
+    }),
   }
 }
 

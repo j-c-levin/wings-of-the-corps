@@ -135,6 +135,27 @@ describe('putForward', () => {
     expect(() => putForward(s, 'nobody')).toThrow()
   })
 
+  it('leaves the list waiting if it fails to open', () => {
+    const s = atList()
+    vi.mocked(openList).mockImplementationOnce(() => {
+      throw new Error('boom')
+    })
+    expect(() => putForward(s, 'harriet')).toThrow('boom')
+    expect(s.candidateId).toBeNull()
+    expect(s.current).toEqual({ kind: 'putForward' })
+    expect(s.phase).toBe('event')
+  })
+
+  it('a held officer loses loyalty when the list passes without you', () => {
+    const s = atList()
+    officer(s, 'pell').heldForDragonId = s.dragons[0].id
+    const before = officer(s, 'pell').loyalty
+    putForward(s, null)
+    expect(officer(s, 'pell').loyalty).toBe(before - 1)
+    expect(officer(s, 'marsh').loyalty).toBe(1)
+    expect(s.result?.changes.some((c) => c.label === 'Jem Pell' && c.tone === 'bad')).toBe(true)
+  })
+
   it('standing aside lets the list pass with an account', () => {
     const s = atList()
     const number = s.nextList.number

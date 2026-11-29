@@ -12,6 +12,7 @@ import {
   pickNext,
 } from '../src/game/events'
 import { ORDERS } from '../src/game/orders'
+import { next } from '../src/game/rng'
 import { baseState, figure } from '../src/game/state'
 import { newMission } from '../src/game/turn'
 import type { EventTemplate, GameState } from '../src/game/types'
@@ -48,6 +49,28 @@ beforeAll(() => {
   EVENTS['t-once'] = event('t-once', { once: true })
   EVENTS['t-never'] = event('t-never', { when: () => false })
   EVENTS['t-uncast'] = event('t-uncast', { cast: () => null })
+  EVENTS['t-ghost'] = event('t-ghost', {
+    when: () => false,
+    options: [
+      { id: 'ghost', label: 'Promote a ghost', effects: [{ t: 'record', officer: 'nobody', by: 1 }], result: '' },
+      { id: 'plain', label: 'Do nothing', effects: [], result: '' },
+    ],
+  })
+  EVENTS['t-fn'] = event('t-fn', {
+    when: () => false,
+    options: [
+      {
+        id: 'roll',
+        label: 'Trust to luck',
+        effects: (s) => {
+          s.coin += 99
+          return [{ t: 'renown', by: next(s) < 2 ? 1 : 0 }]
+        },
+        result: '',
+      },
+      { id: 'plain', label: 'Do nothing', effects: [], result: '' },
+    ],
+  })
 })
 
 function at(templateId: string): GameState {
@@ -92,6 +115,30 @@ describe('currentView and choose', () => {
       ],
     })
     expect(figure(s, PATRON_B_ID).tier).toBe(-1)
+  })
+
+  it('marks an option whose effects cannot apply unavailable without throwing', () => {
+    const s = at('t-ghost')
+    const v = currentView(s)!
+    expect(v.options[0]).toMatchObject({ available: false, reason: 'Not possible now', changes: [] })
+    expect(v.options[1].available).toBe(true)
+    expect(() => choose(s, 'ghost')).toThrow()
+  })
+
+  it('previews nothing for an unavailable option', () => {
+    expect(currentView(at('t-dinner'))!.options[0].changes).toEqual([])
+  })
+
+  it('never lets function-form effects touch the state while rendering', () => {
+    const s = at('t-fn')
+    const before = JSON.stringify(s)
+    currentView(s)
+    currentView(s)
+    expect(JSON.stringify(s)).toBe(before)
+    expect(currentView(s)!.options[0].changes).toEqual([{ label: 'Renown', detail: '+1', tone: 'good' }])
+    choose(s, 'roll')
+    expect(s.coin).toBe(0)
+    expect(s.renown).toBe(1)
   })
 
   it('shows no view when an order or nothing is current', () => {

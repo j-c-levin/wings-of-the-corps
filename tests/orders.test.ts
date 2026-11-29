@@ -2,12 +2,14 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import {
   BASE_SUCCESS,
   DECLINE_RENOWN,
+  DRAGON_LOSS,
   ORDER_COIN,
   ORDER_RENOWN,
   POWER_STEP,
   RECORD_CAPTAIN,
   RECORD_RIDER,
   SKILL_STEP,
+  EVENT_GAP,
 } from '../src/game/balance'
 import { PATRON_A_ID } from '../src/game/content/cast'
 import {
@@ -19,7 +21,7 @@ import {
   orderView,
   resolveReturns,
 } from '../src/game/orders'
-import { baseState, dragon, figure, freeDragons, officer } from '../src/game/state'
+import { baseState, dragon, eligibleCandidates, figure, freeDragons, officer } from '../src/game/state'
 import type { GameState, OrderTemplate } from '../src/game/types'
 
 const template = (id: string, over: Partial<OrderTemplate>): OrderTemplate => ({
@@ -45,6 +47,7 @@ beforeAll(() => {
     template('t-risky', { difficulty: 4, stakes: 'officer', notable: true }),
     template('t-patron', { asker: 'patron', difficulty: 2 }),
     template('t-pair', { dragons: 2, minPower: 2 }),
+    template('t-lost', { difficulty: 4, stakes: 'dragon' }),
   ]) {
     ORDERS[t.id] = t
   }
@@ -206,6 +209,67 @@ describe('resolveReturns', () => {
   })
 })
 
+describe('dragon stakes', () => {
+  it('a failure can lose the dragon, releasing holds and unseating the captain', () => {
+    const s = firstSeed(
+      't-lost',
+      (x) => x.dragons.length === 0,
+      (x) => {
+        officer(x, 'marsh').heldForDragonId = 'd1'
+      },
+    )
+    expect(officer(s, 'marsh').heldForDragonId).toBeNull()
+    expect(officer(s, 'edmund')).toMatchObject({ status: 'serving', rank: 'lieutenant', deeds: ['Lost Argent'] })
+    expect(eligibleCandidates(s).map((o) => o.id)).toContain('edmund')
+    expect(s.reports[0].changes.some((c) => c.label === 'Argent' && c.detail === 'lost')).toBe(true)
+  })
+
+  it('a dragon is lost at about DRAGON_LOSS of failures', () => {
+    let failures = 0
+    let losses = 0
+    for (let seed = 1; seed <= 2000; seed++) {
+      const s = setup(seed, 't-lost')
+      flyAndReturn(s)
+      if (s.renown === 0) failures++
+      if (s.dragons.length === 0) losses++
+    }
+    expect(Math.abs(losses / failures - DRAGON_LOSS)).toBeLessThan(0.05)
+  })
+})
+
+describe('a two-dragon order', () => {
+  function pair(seed: number): GameState {
+    const s = setup(seed, 't-pair')
+    officer(s, 'reeve').rank = 'captain'
+    officer(s, 'reeve').skill = 3
+    s.dragons.push({ ...dragon(s, 'd1'), id: 'd2', name: 'Bellwether', captainId: 'reeve' })
+    return s
+  }
+
+  it('counts both dragons in the odds', () => {
+    const s = pair(1)
+    expect(orderOdds(s, 't-pair', ['d1', 'd2'], null).success).toBeCloseTo(BASE_SUCCESS[0])
+    dragon(s, 'd2').breed = 'greyCopper'
+    expect(orderOdds(s, 't-pair', ['d1', 'd2'], null).success).toBeCloseTo(BASE_SUCCESS[0] + POWER_STEP)
+  })
+
+  it('sends both away and brings both back', () => {
+    for (let seed = 1; seed < 50; seed++) {
+      const s = pair(seed)
+      acceptOrder(s, ['d1', 'd2'], null)
+      expect(freeDragons(s)).toEqual([])
+      s.turn = s.active[0].returnsOn
+      resolveReturns(s)
+      if (s.renown === 0) continue
+      expect(freeDragons(s).map((d) => d.id)).toEqual(['d1', 'd2'])
+      expect(officer(s, 'edmund').record).toBe(RECORD_CAPTAIN)
+      expect(officer(s, 'reeve').record).toBe(RECORD_CAPTAIN)
+      return
+    }
+    throw new Error('no success found')
+  })
+})
+
 describe('declineOrder', () => {
   it('declining the Admiralty costs renown', () => {
     const s = setup(1, 't-hard')
@@ -263,6 +327,20 @@ describe('offerOrder', () => {
         expect(c.askerId).toBeNull()
       }
     }
+  })
+
+  it('does not offer the same template again within the gap', () => {
+    const s = setup(1, 't-easy')
+    const offered: string[] = []
+    while (offerOrder(s)) {
+      const c = s.current
+      if (c?.kind !== 'order') throw new Error('expected an order')
+      expect(offered).not.toContain(c.templateId)
+      offered.push(c.templateId)
+    }
+    expect(offered).toHaveLength(Object.keys(ORDERS).length)
+    s.turn += EVENT_GAP
+    expect(offerOrder(s)).toBe(true)
   })
 
   it('draws an Admiralty order when no patron qualifies', () => {
