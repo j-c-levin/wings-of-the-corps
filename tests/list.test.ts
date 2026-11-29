@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CALL_LIFT, GIFT_COST, KIN_BONUS, MAX_DRAGONS, SPEAK_COST, SPEAK_LIFT } from '../src/game/balance'
 import { choose } from '../src/game/events'
+import { LAST_LIST, LAST_LIST_WON, stoodKey } from '../src/game/flags'
 import {
   callPreview,
   giftPreview,
@@ -283,6 +284,15 @@ describe('after a list', () => {
     expect(s.nextList.number).toBe(3)
   })
 
+  it('flags who stood at the list and how it went, for content to read', () => {
+    const s = toLaterList(8, 'reeve', (x) => (officer(x, 'reeve').record = 100))
+    finish(s)
+    expect(s.flags[stoodKey(2, 'reeve')]).toBe(1)
+    expect(s.flags[stoodKey(2, 'harriet')]).toBeUndefined()
+    expect(s.flags[LAST_LIST]).toBe(2)
+    expect(s.flags[LAST_LIST_WON]).toBe(1)
+  })
+
   it('stops for the player to choose when more than one egg is left at their turn', () => {
     const s = toLaterList(8, 'reeve', (x) => (officer(x, 'reeve').record = 100))
     finish2(s)
@@ -376,6 +386,38 @@ describe('the room', () => {
       finish(x)
     }
     expect(copy).toEqual(s)
+  })
+
+  it('survives JSON at every stage of a list and continues identically', () => {
+    const step = (x: GameState) => {
+      const stage = x.list!.stage
+      if (stage === 'player') {
+        const f = x.figures.find((g) => callPreview(x, g.id).available)
+        if (f) listCall(x, f.id)
+        else listHold(x)
+      } else if (stage === 'claim') listClaim(x, listStanding(x).eggsLeft.at(-1)!)
+      else listAdvance(x)
+    }
+    const seen = new Set<string>()
+    for (const [seed, record] of [[8, 100], [12, 0]]) {
+      const s = toLaterList(seed, 'reeve', (x) => {
+        officer(x, 'reeve').record = record
+        figure(x, 'wexford').tier = 2
+      })
+      while (s.phase === 'list') {
+        seen.add(s.list!.stage)
+        const copy: GameState = JSON.parse(JSON.stringify(s))
+        expect(copy).toEqual(s)
+        const a = structuredClone(s)
+        while (a.phase === 'list') step(a)
+        while (copy.phase === 'list') step(copy)
+        continueTurn(a)
+        continueTurn(copy)
+        expect(copy).toEqual(a)
+        step(s)
+      }
+    }
+    expect([...seen].sort()).toEqual(['claim', 'done', 'hatch', 'player', 'room'])
   })
 
   it('refuses moves out of turn', () => {

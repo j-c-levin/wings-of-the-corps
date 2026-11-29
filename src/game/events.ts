@@ -137,6 +137,16 @@ function sponsorChanges(s: GameState, templateId: string, optionId: string, appl
   return changes
 }
 
+function previewOption(s: GameState, templateId: string, o: OptionTemplate, slots: Slots): Change[] {
+  const need = o.needs?.coin ?? 0
+  const trial = s.coin < need ? { ...s, coin: need } : s
+  try {
+    return [...previewEffects(trial, effectsOf(trial, o, slots), slots), ...sponsorChanges(s, templateId, o.id, false)]
+  } catch {
+    return []
+  }
+}
+
 export interface OptionView {
   id: string
   label: string
@@ -160,9 +170,7 @@ export function currentView(
         id: o.id,
         label: fill(o.label, c.slots, s),
         ...availability,
-        changes: availability.available
-          ? [...previewEffects(s, effectsOf(s, o, c.slots), c.slots), ...sponsorChanges(s, t.id, o.id, false)]
-          : [],
+        changes: previewOption(s, t.id, o, c.slots),
       }
     }),
   }

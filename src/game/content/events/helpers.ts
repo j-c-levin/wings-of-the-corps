@@ -1,6 +1,6 @@
 import { NO_MORE_LISTS } from '../../balance'
 import type { Dragon, Effect, EventTemplate, GameState, Officer, Slots } from '../../types'
-import { ALL_ORDERS } from '../orders'
+import { LAST_ERRAND, stoodKey } from '../../flags'
 
 export type Chooser = <T>(xs: T[]) => T
 export type Cast = (s: GameState, pick: Chooser) => Slots | null
@@ -72,21 +72,8 @@ export const unpromised = (s: GameState, o: Officer): boolean => !s.flags[promis
 export function promiseDue(s: GameState, o: Officer): 'kept' | 'broken' | null {
   const n = s.flags[promiseKey(o.id)]
   if (!n || n >= s.nextList.number) return null
-  const stood = s.chronicle.some((line) => line.includes(`: list ${n}, ${o.name} `))
-  return stood ? 'kept' : 'broken'
+  return s.flags[stoodKey(n, o.id)] ? 'kept' : 'broken'
 }
 
-const PRIVATE: Record<string, number> = Object.fromEntries(
-  ALL_ORDERS.filter((o) => o.asker === 'patron').map((o) => [o.title, o.awayTurns]),
-)
-
-export function flewPrivateErrandSince(s: GameState, turn: number): boolean {
-  const away = (id: string) => ALL_ORDERS.find((o) => o.id === id)
-  if (s.active.some((a) => a.askerId !== null && a.returnsOn - (away(a.templateId)?.awayTurns ?? 0) >= turn)) {
-    return true
-  }
-  return s.chronicle.some((line) => {
-    const m = /^Turn (\d+): (.+), (?:delivered|failed)\.$/.exec(line)
-    return m !== null && PRIVATE[m[2]] !== undefined && Number(m[1]) - PRIVATE[m[2]] >= turn
-  })
-}
+export const flewPrivateErrandSince = (s: GameState, turn: number): boolean =>
+  (s.flags[LAST_ERRAND] ?? -Infinity) >= turn

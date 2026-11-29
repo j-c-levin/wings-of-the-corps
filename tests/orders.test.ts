@@ -10,8 +10,12 @@ import {
   RECORD_RIDER,
   SKILL_STEP,
   EVENT_GAP,
+  LIST_REOPEN,
+  LIST_TURNS,
+  NO_MORE_LISTS,
 } from '../src/game/balance'
 import { PATRON_A_ID } from '../src/game/content/cast'
+import { LAST_ERRAND } from '../src/game/flags'
 import {
   ORDERS,
   acceptOrder,
@@ -224,6 +228,34 @@ describe('dragon stakes', () => {
     expect(s.reports[0].changes.some((c) => c.label === 'Argent' && c.detail === 'lost')).toBe(true)
   })
 
+  it('schedules lists again when a full wing loses a dragon', () => {
+    const s = firstSeed(
+      't-lost',
+      (x) => x.dragons.length === 0,
+      (x) => {
+        x.nextList = { onTurn: NO_MORE_LISTS, number: 3, eggs: ['greyCopper'] }
+      },
+    )
+    expect(s.nextList.onTurn).toBe(Math.max(LIST_TURNS[2], s.turn + LIST_REOPEN))
+    expect(s.nextList.number).toBe(3)
+    expect(s.reports[0].changes).toContainEqual({
+      label: 'The next list',
+      detail: `turn ${s.nextList.onTurn}`,
+      tone: 'neutral',
+    })
+  })
+
+  it('leaves a scheduled list alone when a dragon is lost', () => {
+    const s = firstSeed(
+      't-lost',
+      (x) => x.dragons.length === 0,
+      (x) => {
+        x.nextList = { onTurn: 30, number: 3, eggs: ['greyCopper'] }
+      },
+    )
+    expect(s.nextList.onTurn).toBe(30)
+  })
+
   it('a dragon is lost at about DRAGON_LOSS of failures', () => {
     let failures = 0
     let losses = 0
@@ -308,6 +340,18 @@ describe('orderView', () => {
     const v = orderView(s)
     expect(v?.body).toBe('Fly somewhere for Lord Barham.')
     expect(v?.asker?.id).toBe(PATRON_A_ID)
+  })
+})
+
+describe('the errand flag', () => {
+  it('records the turn a patron order is accepted, and not an Admiralty one', () => {
+    const s = setup(1, 't-easy')
+    acceptOrder(s, ['d1'], null)
+    expect(s.flags[LAST_ERRAND]).toBeUndefined()
+    const p = setup(1, 't-patron', PATRON_A_ID)
+    p.turn = 7
+    acceptOrder(p, ['d1'], null)
+    expect(p.flags[LAST_ERRAND]).toBe(7)
   })
 })
 

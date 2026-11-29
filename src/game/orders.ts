@@ -4,6 +4,7 @@ import {
   EVENT_GAP,
   DRAGON_LOSS,
   FAIL_RENOWN,
+  NO_MORE_LISTS,
   ODDS_CEIL,
   ODDS_FLOOR,
   OFFICER_DEATH,
@@ -19,8 +20,9 @@ import {
 } from './balance'
 import { ALL_ORDERS } from './content/orders'
 import { applyEffects, fill, previewEffects } from './effects'
+import { LAST_ERRAND } from './flags'
 import { chance, int, pick } from './rng'
-import { dragon, figure, freeDragons, officer } from './state'
+import { dragon, figure, freeDragons, officer, reopenLists } from './state'
 import type {
   ActiveOrder,
   Change,
@@ -155,6 +157,7 @@ export function acceptOrder(s: GameState, dragonIds: string[], riderId: string |
   const sent = dragonIds.map((id) => dragon(s, id))
   for (const d of sent) d.awayUntil = returnsOn
   s.active.push({ templateId: t.id, askerId, dragonIds, riderId, returnsOn })
+  if (t.asker === 'patron') s.flags[LAST_ERRAND] = s.turn
   const names = sent.map((d) => d.name).join(' and ')
   s.result = {
     title: fill(t.title, askerSlots(askerId), s),
@@ -202,6 +205,11 @@ function loseDragon(s: GameState, d: Dragon, changes: Change[], lines: string[])
   for (const o of s.officers) if (o.heldForDragonId === d.id) o.heldForDragonId = null
   changes.push({ label: d.name, detail: 'lost', tone: 'bad' })
   lines.push(`${d.name} is lost to the Corps.`)
+  const capped = s.nextList.onTurn === NO_MORE_LISTS
+  reopenLists(s)
+  if (capped && s.nextList.onTurn !== NO_MORE_LISTS) {
+    changes.push({ label: 'The next list', detail: `turn ${s.nextList.onTurn}`, tone: 'neutral' })
+  }
   const captain = officer(s, d.captainId)
   if (captain.status === 'serving') {
     captain.rank = 'lieutenant'

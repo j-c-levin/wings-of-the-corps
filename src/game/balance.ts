@@ -17,7 +17,7 @@ export const ORDER_COIN = [5, 10, 20, 35]
 export const RECORD_CAPTAIN = 1, RECORD_RIDER = 2
 export const OFFICER_DEATH = 0.35, DRAGON_LOSS = 0.4
 export const WOUND_TURNS = [2, 4]
-export const LIST_TURNS = [2, 13, 24, 35], LIST_EVERY = 11
+export const LIST_TURNS = [2, 13, 24, 35], LIST_EVERY = 11, LIST_REOPEN = 6
 export const LIST_ROUNDS = 3
 export const CALL_LIFT = { 1: 2, 2: 4, 3: 6 }
 export const HOSTILE_PUSH = { '-1': 1, '-2': 2, '-3': 3 }

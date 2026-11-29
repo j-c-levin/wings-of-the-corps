@@ -25,6 +25,7 @@ import {
 } from './content/cast'
 import { VOICES, type Voice } from './content/room'
 import { applyEffects } from './effects'
+import { LAST_LIST, LAST_LIST_WON, stoodKey } from './flags'
 import { int, pick } from './rng'
 import { figure, moveTier, officer, scheduleNextList, sitOutList } from './state'
 import type { Breed, Candidate, Figure, GameState, ListMove, ListState, Tier } from './types'
@@ -449,6 +450,9 @@ function leave(s: GameState, l: ListState): void {
       l.won ? `won a ${BREED_NAMES[l.won]}` : `finished ${ordinal(positionOf(l))} and won nothing`
     }.`,
   )
+  s.flags[stoodKey(l.number, you.id)] = 1
+  s.flags[LAST_LIST] = l.number
+  s.flags[LAST_LIST_WON] = l.won ? 1 : 0
   s.list = null
   s.phase = 'result'
 }

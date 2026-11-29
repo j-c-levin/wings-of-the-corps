@@ -2,6 +2,7 @@ import {
   EGGS_BY_LIST,
   EXPECT_SHARE,
   LIST_EVERY,
+  LIST_REOPEN,
   LIST_TURNS,
   MAX_DRAGONS,
   NO_MORE_LISTS,
@@ -104,6 +105,12 @@ export function scheduleNextList(s: GameState): void {
   eggs.sort((a, b) => POWER[b] - POWER[a])
   const onTurn = s.dragons.length >= MAX_DRAGONS ? NO_MORE_LISTS : Math.max(planned, s.turn + 1)
   s.nextList = { number, onTurn, eggs }
+}
+
+export function reopenLists(s: GameState): void {
+  if (s.nextList.onTurn !== NO_MORE_LISTS || s.dragons.length >= MAX_DRAGONS) return
+  const planned = LIST_TURNS[s.nextList.number - 1] ?? 0
+  s.nextList.onTurn = Math.max(planned, s.turn + LIST_REOPEN)
 }
 
 export function sitOutList(s: GameState): Change[] {

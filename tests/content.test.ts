@@ -3,6 +3,7 @@ import { FIGURES } from '../src/game/content/cast'
 import { ALL_EVENTS } from '../src/game/content/events'
 import { ALL_ORDERS } from '../src/game/content/orders'
 import { EVENTS, choose, currentView, eligibleEvents, instantiate, present } from '../src/game/events'
+import { LAST_ERRAND, stoodKey } from '../src/game/flags'
 import {
   callPreview,
   giftPreview,
@@ -89,7 +90,7 @@ function futures(s: GameState): GameState[] {
   afterList.nextList.number += 1
   const stood = structuredClone(afterList)
   for (const o of stood.officers) {
-    stood.chronicle.push(`Turn ${stood.turn}: list ${s.nextList.number}, ${o.name} finished fourth and won nothing.`)
+    stood.flags[stoodKey(s.nextList.number, o.id)] = 1
   }
   const errand = structuredClone(later)
   const privateOrder = ALL_ORDERS.find((o) => o.asker === 'patron')!
@@ -100,6 +101,7 @@ function futures(s: GameState): GameState[] {
     riderId: null,
     returnsOn: errand.turn + privateOrder.awayTurns,
   })
+  errand.flags[LAST_ERRAND] = errand.turn
   return [later, afterList, stood, errand]
 }
 

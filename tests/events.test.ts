@@ -125,8 +125,17 @@ describe('currentView and choose', () => {
     expect(() => choose(s, 'ghost')).toThrow()
   })
 
-  it('previews nothing for an unavailable option', () => {
-    expect(currentView(at('t-dinner'))!.options[0].changes).toEqual([])
+  it('still previews an option that is unavailable only for its needs', () => {
+    const s = at('t-dinner')
+    const before = JSON.stringify(s)
+    expect(currentView(s)!.options[0]).toMatchObject({
+      available: false,
+      changes: [
+        { label: 'Coin', detail: '-20', tone: 'bad' },
+        { label: 'Lord Barham', detail: '+1 → +2', tone: 'good' },
+      ],
+    })
+    expect(JSON.stringify(s)).toBe(before)
   })
 
   it('never lets function-form effects touch the state while rendering', () => {
