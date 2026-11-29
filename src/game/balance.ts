@@ -2,19 +2,19 @@ import type { Breed } from './types'
 
 export const VERSION = 2
 export const RENOWN_GOAL = 50
-export const EXPECT_CREEP = 0.4
-export const EXPECT_CREEP_FROM = 8
+export const EXPECT_CREEP = 0.55
+export const EXPECT_CREEP_FROM = 16
 export const CREEP_STEP = 25
 export const EXPECT_SHARE = 0.1
 export const UNDER_LIMIT = 5
-export const RELIEF_FROM = 13
+export const RELIEF_FROM = 15
 export const STANDING_MARGIN = 5
 export const MAX_DRAGONS = 3
 export const POWER = { winchester: 1, greyling: 1, greyCopper: 2, yellowReaper: 3 }
-export const BASE_SUCCESS = [0.92, 0.8, 0.5, 0.28]
+export const BASE_SUCCESS = [0.92, 0.8, 0.45, 0.25]
 export const POWER_STEP = 0.1, SKILL_STEP = 0.03, SKILL_BASE = 3
 export const ODDS_FLOOR = 0.05, ODDS_CEIL = 0.98
-export const ORDER_RENOWN = [2, 6, 8, 11], FAIL_RENOWN = [1, 3, 14, 24], DECLINE_RENOWN = [1, 1, 1, 2]
+export const ORDER_RENOWN = [2, 8, 8, 11], FAIL_RENOWN = [1, 3, 18, 28], DECLINE_RENOWN = [1, 1, 1, 2]
 export const FAIL_SHARE = 0.2
 export const ORDER_COIN = [5, 10, 20, 35]
 export const RECORD_CAPTAIN = 1, RECORD_RIDER = 2
@@ -29,7 +29,7 @@ export const KIN_BONUS = 1
 export const CALLS_PER_LIST = 2
 export const NO_MORE_LISTS = 9999
 export const JUNIORS = [1, 2], JUNIOR_SKILL = [2, 4]
-export const ORDER_SHARE = 0.65
+export const ORDER_SHARE = 0.5
 export const SQUEEZE_SHARE = 0.2
 export const EVENT_GAP = 8
 export const QUIET_COST = 10

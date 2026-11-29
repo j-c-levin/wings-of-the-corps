@@ -289,7 +289,7 @@ export function summarise(name: BotName, runs: Run[]): string[] {
   return [
     `${name.padEnd(9)} win ${pct(count('promoted'), n)}  relieved ${pct(count('relieved'), n)}  wing-lost ${pct(count('wing-lost'), n)}  stuck ${pct(count('stuck'), n)}  median turns ${median(runs.map((r) => r.turns))} (won ${median(runs.filter((r) => r.ending === 'promoted').map((r) => r.turns))}, max ${Math.max(...runs.map((r) => r.turns))})`,
     `          eggs  ${lists.join('  ')}`,
-    `          dragons at end ${dragons.join(' ')}  won by turn 20 ${pct(runs.filter((r) => r.ending === 'promoted' && r.turns <= 20).length, n)}`,
+    `          dragons at end ${dragons.join(' ')}  won by turn 20 ${pct(runs.filter((r) => r.ending === 'promoted' && r.turns <= 20).length, n)}  relieved before 20 ${pct(runs.filter((r) => r.ending === 'relieved' && r.turns < 20).length, n)}, 25 ${pct(runs.filter((r) => r.ending === 'relieved' && r.turns < 25).length, n)}`,
     `          orders accepted ${avg(runs.map((r) => r.accepted))} (under 65% ${avg(runs.map((r) => r.longShots))}) declined ${avg(runs.map((r) => r.declined))} caught short ${avg(runs.map((r) => r.caughtShort))}  figures at +2+ ${avg(runs.map((r) => r.high))} at -2- ${avg(runs.map((r) => r.low))}  officers lost ${avg(runs.map((r) => r.lost))}`,
   ]
 }
