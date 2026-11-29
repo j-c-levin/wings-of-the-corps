@@ -1,7 +1,7 @@
 # Wings of the Corps — redesign
 
 **Date:** 2026-11-29
-**Status:** Draft for approval. Replaces both specs of 2026-07-11. The existing game is
+**Status:** Approved 2026-11-29. Replaces both specs of 2026-07-11. The existing game is
 not a starting point; nothing in it needs to survive.
 
 The source for the world and its systems is the owner's design document
