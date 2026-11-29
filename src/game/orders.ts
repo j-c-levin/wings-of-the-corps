@@ -4,6 +4,7 @@ import {
   EVENT_GAP,
   DRAGON_LOSS,
   FAIL_RENOWN,
+  FAIL_SHARE,
   NO_MORE_LISTS,
   ODDS_CEIL,
   ODDS_FLOOR,
@@ -73,18 +74,22 @@ export function orderOdds(
   return { success, word: oddsWord(success), atStake: AT_STAKE[t.stakes] }
 }
 
+function failRenown(s: GameState, t: OrderTemplate): number {
+  return FAIL_RENOWN[t.difficulty - 1] + Math.round(FAIL_SHARE * Math.max(0, s.expectation))
+}
+
 const seenKey = (id: string) => `order:${id}`
 
 function patronsWhoMayAsk(s: GameState): Figure[] {
   return s.figures.filter((f) => f.role === 'patron' && f.tier >= -1 && f.tier <= 2)
 }
 
-export function offerOrder(s: GameState): boolean {
+export function offerOrder(s: GameState, maxDragons = Infinity): boolean {
   const flying = new Set(s.active.map((a) => a.templateId))
   const askers = patronsWhoMayAsk(s)
   const eligible = Object.values(ORDERS).filter((t) => {
     const seen = s.seen[seenKey(t.id)]
-    if (flying.has(t.id) || (seen !== undefined && s.turn - seen < EVENT_GAP)) return false
+    if (flying.has(t.id) || t.dragons > maxDragons || (seen !== undefined && s.turn - seen < EVENT_GAP)) return false
     return (t.asker === 'admiralty' || askers.length > 0) && (t.when?.(s) ?? true)
   })
   if (eligible.length === 0) return false
@@ -122,6 +127,7 @@ export function orderView(s: GameState): {
   body: string
   asker: Figure | null
   declineCost: Change[]
+  failCost: Change[]
   dragons: 1 | 2
   notable: boolean
   freeDragons: Dragon[]
@@ -136,6 +142,10 @@ export function orderView(s: GameState): {
     body: fill(t.body, slots, s),
     asker: askerId ? figure(s, askerId) : null,
     declineCost: previewEffects(s, declineEffects(t, askerId), slots),
+    failCost: [
+      { label: 'Renown', detail: `-${failRenown(s, t)} if it fails`, tone: 'bad' },
+      ...(askerId ? [{ label: figure(s, askerId).name, detail: '-1 if it fails', tone: 'bad' as const }] : []),
+    ],
     dragons: t.dragons,
     notable: t.notable,
     freeDragons: freeDragons(s),
@@ -238,7 +248,7 @@ function resolveOne(s: GameState, a: ActiveOrder): void {
     if (patron && patron.tier < 2) effects.push({ t: 'tier', figure: patron.id, by: 1 })
     changes.push(...applyEffects(s, effects, slots))
   } else {
-    changes.push(...applyEffects(s, [{ t: 'renown', by: -FAIL_RENOWN[t.difficulty - 1] }], slots))
+    changes.push(...applyEffects(s, [{ t: 'renown', by: -failRenown(s, t) }], slots))
     if (patron) changes.push(...applyEffects(s, [{ t: 'tier', figure: patron.id, by: -1 }], slots))
     if (t.stakes === 'officer' && sent.length > 0 && chance(s, OFFICER_DEATH)) {
       killOfficer(s, officer(s, rider ?? dragon(s, sent[0]).captainId), changes, lines)

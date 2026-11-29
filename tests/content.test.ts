@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { RENOWN_GOAL } from '../src/game/balance'
 import { FIGURES } from '../src/game/content/cast'
 import { ALL_EVENTS } from '../src/game/content/events'
 import { ALL_ORDERS } from '../src/game/content/orders'
@@ -355,7 +356,7 @@ function lcg(seed: number): () => number {
 
 function keepInCommand(s: GameState): void {
   s.expectation = -100
-  s.renown = Math.min(s.renown, 40)
+  s.renown = Math.min(s.renown, RENOWN_GOAL - 20)
 }
 
 function step(s: GameState, rnd: () => number, candidate?: string, cautious = false): void {

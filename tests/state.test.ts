@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EXPECT_SHARE, RENOWN_GOAL, UNDER_LIMIT } from '../src/game/balance'
+import { EXPECT_SHARE, RELIEF_FROM, RENOWN_GOAL, UNDER_LIMIT } from '../src/game/balance'
 import {
   FIGURES,
   PATRON_A_ID,
@@ -139,6 +139,7 @@ describe('freeDragons', () => {
 describe('checkEnding', () => {
   const withDragon = (): GameState => {
     const s = baseState(1)
+    s.turn = RELIEF_FROM
     s.dragons.push(mkDragon('d1'))
     return s
   }
@@ -171,6 +172,18 @@ describe('checkEnding', () => {
     checkEnding(s)
     expect(s.ending).toBe('relieved')
     expect(s.phase).toBe('ended')
+  })
+
+  it('never counts a turn under expectation before RELIEF_FROM', () => {
+    const s = withDragon()
+    s.turn = RELIEF_FROM - 1
+    s.renown = 0
+    s.expectation = 10
+    checkEnding(s)
+    expect(s.underFor).toBe(0)
+    s.turn = RELIEF_FROM
+    checkEnding(s)
+    expect(s.underFor).toBe(1)
   })
 
   it('resets the count when renown catches up', () => {

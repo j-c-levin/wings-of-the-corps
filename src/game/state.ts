@@ -7,6 +7,7 @@ import {
   MAX_DRAGONS,
   NO_MORE_LISTS,
   POWER,
+  RELIEF_FROM,
   RENOWN_GOAL,
   STANDING_MARGIN,
   UNDER_LIMIT,
@@ -77,7 +78,7 @@ export function freeDragons(s: GameState): Dragon[] {
 
 export function checkEnding(s: GameState): void {
   if (s.ending) return
-  s.underFor = s.renown < s.expectation ? s.underFor + 1 : 0
+  s.underFor = s.renown < s.expectation && s.turn >= RELIEF_FROM ? s.underFor + 1 : 0
   if (s.renown >= RENOWN_GOAL) s.ending = 'promoted'
   else if (s.underFor >= UNDER_LIMIT) s.ending = 'relieved'
   else if (s.nextList.number > 1 && s.dragons.length === 0) s.ending = 'wing-lost'

@@ -1,4 +1,4 @@
-import { EXPECT_CREEP, EXPECT_CREEP_FROM } from './balance'
+import { CREEP_STEP, EXPECT_CREEP, EXPECT_CREEP_FROM, MAX_DRAGONS } from './balance'
 import { OPENING_ID, instantiate, pickNext, present } from './events'
 import { openList } from './list'
 import { resolveReturns } from './orders'
@@ -11,6 +11,11 @@ export function newMission(seed: number): GameState {
   return s
 }
 
+export function creep(s: GameState): number {
+  const owed = Math.min(MAX_DRAGONS, Math.floor(s.turn / CREEP_STEP))
+  return EXPECT_CREEP * Math.max(s.dragons.length, owed)
+}
+
 export function continueTurn(s: GameState): void {
   if (s.phase !== 'result') throw new Error('nothing to continue from')
   s.result = null
@@ -18,7 +23,7 @@ export function continueTurn(s: GameState): void {
   s.current = null
   s.turn++
   resolveReturns(s)
-  if (s.turn >= EXPECT_CREEP_FROM) s.expectation += EXPECT_CREEP
+  if (s.turn >= EXPECT_CREEP_FROM) s.expectation += creep(s)
   checkEnding(s)
   if (s.ending) return
 

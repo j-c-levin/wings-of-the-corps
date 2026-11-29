@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { EVENT_GAP } from '../src/game/balance'
+import { EVENT_GAP, ORDER_SHARE, SQUEEZE_SHARE } from '../src/game/balance'
 import { PATRON_A_ID, PATRON_B_ID } from '../src/game/content/cast'
 import {
   EVENTS,
@@ -217,6 +217,41 @@ describe('pickNext', () => {
     for (const id of Object.keys(EVENTS)) s.seen[id] = 20
     pickNext(s)
     expect(s.current?.kind).toBe('order')
+  })
+})
+
+describe('pickNext and free dragons', () => {
+  const winchester = (id: string, awayUntil: number | null) => ({
+    id,
+    name: id,
+    breed: 'winchester' as const,
+    captainId: 'edmund',
+    temper: 'proud',
+    awayUntil,
+    mendingUntil: null,
+  })
+  const share = (dragons: ReturnType<typeof winchester>[], test: (s: GameState) => boolean) => {
+    let hits = 0
+    for (let seed = 1; seed <= 600; seed++) {
+      const s = baseState(seed)
+      s.turn = 20
+      s.dragons = dragons.map((d) => ({ ...d }))
+      pickNext(s)
+      if (test(s)) hits++
+    }
+    return hits / 600
+  }
+  const isOrder = (s: GameState) => s.current?.kind === 'order'
+
+  it('prefers events while no dragon is free, short of a deliberate squeeze', () => {
+    expect(share([winchester('d1', 30)], isOrder)).toBeLessThan(SQUEEZE_SHARE)
+    expect(share([winchester('d1', 30)], isOrder)).toBeGreaterThan(0)
+    expect(Math.abs(share([winchester('d1', null)], isOrder) - ORDER_SHARE * (1 - SQUEEZE_SHARE) - SQUEEZE_SHARE * ORDER_SHARE)).toBeLessThan(0.08)
+  })
+
+  it('offers an order for more dragons than are free only as a squeeze', () => {
+    const pairOffered = (s: GameState) => s.current?.kind === 'order' && ORDERS[s.current.templateId].dragons === 2
+    expect(share([winchester('d1', null), winchester('d2', 30)], pairOffered)).toBeLessThan(SQUEEZE_SHARE / 2)
   })
 })
 

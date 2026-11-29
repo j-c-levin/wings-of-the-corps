@@ -10,9 +10,12 @@ import {
   RECORD_RIDER,
   SKILL_STEP,
   EVENT_GAP,
+  FAIL_RENOWN,
+  FAIL_SHARE,
   LIST_REOPEN,
   LIST_TURNS,
   NO_MORE_LISTS,
+  ODDS_CEIL,
 } from '../src/game/balance'
 import { PATRON_A_ID } from '../src/game/content/cast'
 import { LAST_ERRAND } from '../src/game/flags'
@@ -189,6 +192,25 @@ describe('resolveReturns', () => {
     expect(dragon(loss, 'd1').mendingUntil).toBeGreaterThan(loss.turn)
   })
 
+  it('a failure costs more renown the more is expected, exactly as the order shows', () => {
+    for (const expectation of [0, 12, 40]) {
+      const s = firstSeed('t-hard', (x) => x.reports[0].text === 'It went badly.', (x) => {
+        x.renown = 100
+        x.expectation = expectation
+      })
+      const cost = FAIL_RENOWN[2] + Math.round(FAIL_SHARE * expectation)
+      expect(s.renown).toBe(100 - cost)
+      const shown = setup(1, 't-hard')
+      shown.expectation = expectation
+      expect(orderView(shown)!.failCost).toEqual([{ label: 'Renown', detail: `-${cost} if it fails`, tone: 'bad' }])
+    }
+  })
+
+  it('shows a patron asker’s step down among the failure costs', () => {
+    const s = setup(1, 't-patron', 'harcourt')
+    expect(orderView(s)!.failCost.map((c) => c.label)).toEqual(['Renown', 'Sir Josiah Harcourt'])
+  })
+
   it('a failure with officer stakes can kill the rider', () => {
     const s = firstSeed('t-risky', (x) => officer(x, 'pell').status === 'dead', () => {}, 'pell')
     expect(s.dragons).toHaveLength(1)
@@ -282,7 +304,7 @@ describe('a two-dragon order', () => {
     const s = pair(1)
     expect(orderOdds(s, 't-pair', ['d1', 'd2'], null).success).toBeCloseTo(BASE_SUCCESS[0])
     dragon(s, 'd2').breed = 'greyCopper'
-    expect(orderOdds(s, 't-pair', ['d1', 'd2'], null).success).toBeCloseTo(BASE_SUCCESS[0] + POWER_STEP)
+    expect(orderOdds(s, 't-pair', ['d1', 'd2'], null).success).toBeCloseTo(Math.min(ODDS_CEIL, BASE_SUCCESS[0] + POWER_STEP))
   })
 
   it('sends both away and brings both back', () => {

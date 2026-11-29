@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { EGGS_BY_LIST, EXPECT_CREEP, EXPECT_CREEP_FROM, LIST_TURNS, MAX_DRAGONS } from '../src/game/balance'
+import { CREEP_STEP, EGGS_BY_LIST, EXPECT_CREEP, EXPECT_CREEP_FROM, LIST_TURNS, MAX_DRAGONS } from '../src/game/balance'
 import { choose, currentView } from '../src/game/events'
 import {
   callPreview,
@@ -17,7 +17,7 @@ import {
 } from '../src/game/list'
 import { ORDERS, acceptOrder, declineOrder, orderView } from '../src/game/orders'
 import { eligibleCandidates, officer, scheduleNextList, standingRead } from '../src/game/state'
-import { continueTurn, newMission, putForward } from '../src/game/turn'
+import { continueTurn, creep, newMission, putForward } from '../src/game/turn'
 import type { GameState } from '../src/game/types'
 
 vi.mock('../src/game/list', async () => {
@@ -105,6 +105,20 @@ describe('continueTurn', () => {
     s.phase = 'result'
     continueTurn(s)
     expect(s.expectation).toBeCloseTo(EXPECT_CREEP)
+  })
+
+  it('creeps by the dragons held, or by how long the berth has been held if more', () => {
+    const s = afterFirstList()
+    s.renown = 500
+    s.turn = CREEP_STEP * 2 - 1
+    s.expectation = 0
+    continueTurn(s)
+    expect(s.expectation).toBeCloseTo(EXPECT_CREEP * 2)
+    expect(creep(s)).toBeCloseTo(EXPECT_CREEP * 2)
+    s.turn = CREEP_STEP * 9
+    expect(creep(s)).toBeCloseTo(EXPECT_CREEP * MAX_DRAGONS)
+    s.turn = 10
+    expect(creep(s)).toBeCloseTo(EXPECT_CREEP * s.dragons.length)
   })
 
   it('ends with the wing lost when the last dragon is gone after the first list', () => {

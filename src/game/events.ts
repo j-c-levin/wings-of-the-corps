@@ -1,4 +1,4 @@
-import { EVENT_GAP, ORDER_SHARE, QUIET_COST } from './balance'
+import { EVENT_GAP, ORDER_SHARE, QUIET_COST, SQUEEZE_SHARE } from './balance'
 import { ALL_EVENTS } from './content/events'
 import { OPENING_ID, SPONSORSHIP } from './content/events/opening'
 import { applyEffects, fill, previewEffects } from './effects'
@@ -86,10 +86,12 @@ function drawEvent(s: GameState): boolean {
 }
 
 export function pickNext(s: GameState): void {
-  const wantOrder = chance(s, ORDER_SHARE)
-  if (wantOrder && offerOrder(s)) return
+  const squeeze = chance(s, SQUEEZE_SHARE)
+  const free = squeeze ? Infinity : freeDragons(s).length
+  const wantOrder = free > 0 && chance(s, ORDER_SHARE)
+  if (wantOrder && offerOrder(s, free)) return
   if (drawEvent(s)) return
-  if (!wantOrder && offerOrder(s)) return
+  if (offerOrder(s, free) || offerOrder(s)) return
   instantiate(s, QUIET_ID)
 }
 
