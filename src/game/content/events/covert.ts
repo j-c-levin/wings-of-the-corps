@@ -29,7 +29,7 @@ import {
   type Chooser,
 } from './helpers'
 
-export const funeralKey = (officerId: string): string => `funeral:${officerId}`
+const funeralKey = (officerId: string): string => `funeral:${officerId}`
 const heldKey = (officerId: string): string => `held:${officerId}`
 const heldSince = (s: GameState, slots: Slots): Effect[] => [flag(heldKey(slots.officer), s.nextList.number)]
 

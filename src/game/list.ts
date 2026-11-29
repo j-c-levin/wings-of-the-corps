@@ -28,10 +28,10 @@ import { GRIEVANCE, MORE_CANDIDATE_NAMES, PUSH_KIN, PUSH_PLAIN } from './remarks
 import { applyEffects } from './effects'
 import { LAST_LIST, LAST_LIST_WON, stoodKey } from './flags'
 import { int, pick } from './rng'
-import { figure, moveTier, officer, scheduleNextList, sitOutList } from './state'
+import { figure, freeHands, moveTier, officer, scheduleNextList, sitOutList } from './state'
 import type { Breed, Candidate, FieldEntry, Figure, GameState, ListMove, ListState, Tier } from './types'
 
-export const ONE_FRIEND = 'You have one friend in this room'
+const ONE_FRIEND = 'You have one friend in this room'
 
 export interface MovePreview {
   available: boolean
@@ -182,7 +182,7 @@ function fillRoom(s: GameState, l: ListState): void {
 export function openList(s: GameState): void {
   if (!s.candidateId) throw new Error('no candidate has been put forward')
   const o = officer(s, s.candidateId)
-  if (o.status !== 'serving' || o.rank === 'captain' || o.heldForDragonId !== null) {
+  if (!freeHands(s).includes(o)) {
     throw new Error(`${o.name} cannot stand at the list`)
   }
   const number = s.nextList.number
@@ -283,7 +283,8 @@ function spokeForOwn(l: ListState, f: Figure): boolean {
   return [...l.moves, ...l.pending].some((m) => m.round === l.round && m.who === f.name && m.candidateId !== you.id)
 }
 
-function callOutcome(s: GameState, l: ListState, f: Figure): Terms {
+function callOutcome(s: GameState, l: ListState | null, f: Figure): Terms {
+  if (!l) return callTerms(f, 0, false)
   const terms = callTerms(f, l.callsMade[f.id] ?? 0, isKin(s, l, f))
   if (terms.available && spokeForOwn(l, f)) {
     return { ...terms, lift: 0, available: false, note: `Has spoken for ${possessive(f)} own candidate this round` }
@@ -295,7 +296,7 @@ export function figureRead(s: GameState, figureId: string): { meaning: string; a
   const f = figure(s, figureId)
   const l = s.phase === 'list' ? s.list : null
   const kinNow = l ? isKin(s, l, f) : false
-  const terms = callTerms(f, l?.callsMade[f.id] ?? 0, kinNow)
+  const terms = callOutcome(s, l, f)
   const parts = [terms.note]
   if (f.tier === 3) parts.unshift(`Speaks for you unasked in round 1, +${CALL_LIFT[3] + (kinNow ? KIN_BONUS : 0)}`)
   const kin = s.officers.find((o) => o.kinOf === f.id && o.status === 'serving' && o.rank !== 'captain')

@@ -1,6 +1,7 @@
 import { pathToFileURL } from 'node:url'
 import {
   acceptOrder,
+  breedView,
   callPreview,
   choose,
   continueTurn,
@@ -27,9 +28,9 @@ import {
 import type { Breed, Change, Ending, GameState, OptionView, Tier } from '../src/game/index'
 
 export const BOTS = ['steady', 'reckless', 'timid', 'random', 'courtier', 'sitter'] as const
-export type BotName = (typeof BOTS)[number]
+type BotName = (typeof BOTS)[number]
 
-export interface Run {
+interface Run {
   ending: Ending | 'stuck'
   turns: number
   eggsByList: Record<number, Breed | null>
@@ -53,7 +54,6 @@ export interface Run {
   taken: Record<string, number>
 }
 
-const POWER: Record<Breed, number> = { winchester: 1, greyling: 1.5, greyCopper: 2, yellowReaper: 3 }
 const TURN_CAP = 200
 
 function botRng(seed: number): () => number {
@@ -317,7 +317,7 @@ function listTurn(s: GameState, b: Bot): void {
 
 function claim(s: GameState, b: Bot): void {
   const left = listStanding(s).eggsLeft
-  const breed = b.name === 'random' ? pickOf(b, left) : left.reduce((x, y) => (POWER[y] > POWER[x] ? y : x))
+  const breed = b.name === 'random' ? pickOf(b, left) : left.reduce((x, y) => (breedView(y).power > breedView(x).power ? y : x))
   listClaim(s, breed)
 }
 
@@ -403,7 +403,7 @@ const median = (xs: number[]) => {
   return ys.length ? ys[Math.floor(ys.length / 2)] : 0
 }
 
-export function summarise(name: BotName, runs: Run[]): string[] {
+function summarise(name: BotName, runs: Run[]): string[] {
   const n = runs.length
   const count = (e: Run['ending']) => runs.filter((r) => r.ending === e).length
   const won = runs.filter((r) => r.ending === 'promoted')

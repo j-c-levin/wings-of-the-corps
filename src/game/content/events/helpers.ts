@@ -1,9 +1,12 @@
 import { NO_MORE_LISTS } from '../../balance'
 import type { Dragon, Effect, EventTemplate, GameState, Officer, Slots } from '../../types'
 import { LAST_ERRAND, stoodKey } from '../../flags'
+import { freeHands } from '../../state'
+
+export { freeHands, hands } from '../../state'
 
 export type Chooser = <T>(xs: T[]) => T
-export type Cast = (s: GameState, pick: Chooser) => Slots | null
+type Cast = (s: GameState, pick: Chooser) => Slots | null
 
 export const people = (...ids: string[]): Slots => Object.fromEntries(ids.map((id) => [id, id]))
 
@@ -28,7 +31,6 @@ export const fx =
   (s: GameState, slots: Slots): Effect[] =>
     parts.flatMap((p) => (typeof p === 'function' ? p(s, slots) : [p]))
 
-// Ordinary civility never lifts anyone past +2; the last step has to be earned.
 export const warm =
   (figure: string): Part =>
   (s, slots) =>
@@ -46,13 +48,6 @@ export const release = (officer: string): Effect => ({ t: 'release', officer })
 export const leave = (officer: string): Effect => ({ t: 'leave', officer })
 
 export const tierOf = (s: GameState, id: string): number => s.figures.find((f) => f.id === id)?.tier ?? 0
-
-export function hands(s: GameState): Officer[] {
-  const riding = new Set(s.active.map((a) => a.riderId))
-  return s.officers.filter((o) => o.status === 'serving' && o.rank !== 'captain' && !riding.has(o.id))
-}
-
-export const freeHands = (s: GameState): Officer[] => hands(s).filter((o) => o.heldForDragonId === null)
 
 export const juniors = (s: GameState): Officer[] => freeHands(s).filter((o) => o.rank !== 'lieutenant')
 

@@ -174,6 +174,16 @@ describe('checkEnding', () => {
     expect(s.phase).toBe('ended')
   })
 
+  it('never names an expectation the renown already met when relieving', () => {
+    const s = withDragon()
+    s.renown = 11
+    s.expectation = 11.2
+    s.underFor = UNDER_LIMIT - 1
+    checkEnding(s)
+    expect(s.ending).toBe('relieved')
+    expect(s.epilogue[0]).toContain('Your renown stood at 11 when 12 was expected')
+  })
+
   it('never counts a turn under expectation before RELIEF_FROM', () => {
     const s = withDragon()
     s.turn = RELIEF_FROM - 1

@@ -66,6 +66,7 @@ describe('the price of failure is paid in bodies and time', () => {
     for (const t of ALL_ORDERS) {
       for (const expectation of [0, 10, 20, EXPECT_CAP]) {
         const s = wing(1, ['greyCopper', 'yellowReaper'])
+        s.renown = 100
         s.expectation = expectation
         offer(s, t.id, t.asker === 'patron' ? 'harcourt' : null)
         const v = orderView(s)!
@@ -80,6 +81,7 @@ describe('the price of failure is paid in bodies and time', () => {
 
   it('states the bodily stakes in plain words with their chances', () => {
     const s = wing(1)
+    s.renown = 20
     offer(s, 'r-wounds')
     expect(orderView(s)!.failCost.map((c) => c.label)).toEqual(['Renown', 'The dragon'])
     for (const o of s.officers) o.kinOf = null

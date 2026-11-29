@@ -1,4 +1,4 @@
-export type Voice = 'rise' | 'fall' | 'push' | 'unasked' | 'call' | 'speak' | 'gift'
+export type Voice = 'rise' | 'fall' | 'unasked' | 'call' | 'speak' | 'gift'
 
 export const VOICES: Record<Voice, string[]> = {
   rise: [
@@ -14,13 +14,6 @@ export const VOICES: Record<Voice, string[]> = {
     '{who} is called to the door by a creditor mid-sentence, and {cand} is quietly forgotten.',
     '{who} is heard to have backed the peace with Bonaparte, and {cand}’s stock falls with it.',
     '{who} speaks for {cand} so long and so warmly that the board begins to suspect a debt.',
-  ],
-  push: [
-    '{who} wonders aloud whether {cand} is quite steady enough for an egg.',
-    '{who} recalls, at length, a regrettable incident involving {cand} and a goat.',
-    '{who} observes that {cand} has relations, which is not at all the same thing as merit.',
-    '{who} coughs whenever {cand}’s name is read, and is understood perfectly.',
-    '{who} asks, very innocently, whether {cand} was not the officer who lost the Plymouth despatches.',
   ],
   unasked: [
     '{who} speaks for {cand} before you can so much as catch an eye, and at some length.',

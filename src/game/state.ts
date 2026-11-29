@@ -102,11 +102,14 @@ export function checkEnding(s: GameState): void {
   s.epilogue = writeEpilogue(s)
 }
 
-export function eligibleCandidates(s: GameState): Officer[] {
-  return s.officers.filter(
-    (o) => o.status === 'serving' && o.rank !== 'captain' && o.heldForDragonId === null,
-  )
+export function hands(s: GameState): Officer[] {
+  const riding = new Set(s.active.map((a) => a.riderId))
+  return s.officers.filter((o) => o.status === 'serving' && o.rank !== 'captain' && !riding.has(o.id))
 }
+
+export const freeHands = (s: GameState): Officer[] => hands(s).filter((o) => o.heldForDragonId === null)
+
+export const eligibleCandidates = freeHands
 
 export type StandingWord = 'secure' | 'comfortable' | 'watched' | 'in danger' | 'patience nearly spent'
 

@@ -160,6 +160,7 @@ describe('A2: pay rises with danger, and failure bites', () => {
 
   it('shows the wound, the officer and the dragon at stake among the failure costs', () => {
     const s = wing(1)
+    s.renown = 20
     offer(s, 'p-grave')
     expect(orderView(s)!.failCost.slice(1, 4)).toEqual([
       { label: 'The dragon', detail: 'grounded 5 to 8 turns if it fails', tone: 'bad' },
@@ -453,7 +454,8 @@ describe('D11: remarks respect the facts', () => {
     listHold(s)
     while (l.stage === 'room') listAdvance(s)
     expect(callPreview(s, 'fane')).toMatchObject({ available: false, note: 'Has spoken for his own candidate this round' })
-    expect(figureRead(s, 'fane').atList).toContain('Speaks for +4')
+    expect(figureRead(s, 'fane').atList).toContain('Has spoken for his own candidate this round')
+    expect(figureRead(s, 'fane').atList).not.toContain('Speaks for +4')
   })
 
   it('lets a +3 rival speak for you in round 1 without also pushing their own candidate', () => {

@@ -34,12 +34,14 @@ function applyOne(s: GameState, e: Effect, slots: Slots): Change | null {
     case 'renown': {
       const before = s.renown
       gainRenown(s, e.by)
-      return { label: 'Renown', detail: signed(s.renown - before), tone: toneOf(s.renown - before) }
+      const d = s.renown - before
+      return d === 0 ? null : { label: 'Renown', detail: signed(d), tone: toneOf(d) }
     }
     case 'coin': {
       const before = s.coin
       s.coin = Math.max(0, s.coin + e.by)
-      return { label: 'Coin', detail: signed(s.coin - before), tone: toneOf(s.coin - before) }
+      const d = s.coin - before
+      return d === 0 ? null : { label: 'Coin', detail: signed(d), tone: toneOf(d) }
     }
     case 'record': {
       const o = officer(s, r(e.officer))

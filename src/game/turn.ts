@@ -59,7 +59,7 @@ export function putForward(s: GameState, officerId: string | null): void {
   const passed = s.nextList.number
   const text =
     eligible.length === 0
-      ? 'You had no officer to put forward: every one is a captain already, held beside a dragon, or gone. The list passed without you.'
+      ? 'You had no officer to put forward: every one is a captain already, held beside a dragon, away on an order, or gone. The list passed without you.'
       : 'You stood aside, and the list passed without you.'
   const changes = sitOutList(s)
   scheduleNextList(s)

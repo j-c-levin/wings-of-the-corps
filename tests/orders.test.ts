@@ -204,6 +204,7 @@ describe('resolveReturns', () => {
     let last = 0
     for (const expectation of [0, 12, 40]) {
       const shown = setup(1, 't-hard')
+      shown.renown = 100
       shown.expectation = expectation
       const view = orderView(shown)!
       const pay = Number(view.gain[0].detail)
@@ -237,6 +238,36 @@ describe('resolveReturns', () => {
     expect(checked).toBe(5)
   })
 
+  it('shows only the renown a failure can take, and never reports a zero row', () => {
+    const s = setup(1, 't-hard')
+    s.renown = 1
+    expect(orderView(s)!.failCost[0]).toEqual({ label: 'Renown', detail: '-1 if it fails', tone: 'bad' })
+    s.renown = 0
+    expect(orderView(s)!.failCost.some((c) => c.label === 'Renown')).toBe(false)
+    const lost = firstSeed('t-hard', (x) => x.reports[0].text === 'It went badly.')
+    expect(lost.renown).toBe(0)
+    expect(lost.reports[0].changes.some((c) => c.label === 'Renown' || c.label === 'Coin')).toBe(false)
+  })
+
+  it('lifts a patron for a delivered order only if they are still below +2 on return', () => {
+    let checked = 0
+    for (let seed = 1; seed < 400 && checked < 3; seed++) {
+      const s = setup(seed, 't-patron', 'harcourt')
+      figure(s, 'harcourt').tier = 1
+      expect(orderView(s)!.gain.some((c) => c.label === figure(s, 'harcourt').name && c.detail === '+1 → +2')).toBe(true)
+      acceptOrder(s, ['d1'], null)
+      figure(s, 'harcourt').tier = 2
+      s.turn = s.active[0].returnsOn
+      resolveReturns(s)
+      if (s.reports[0].text !== 'It went well.') continue
+      expect(figure(s, 'harcourt').tier).toBe(2)
+      const row = s.reports[0].changes.find((c) => c.label === figure(s, 'harcourt').name)
+      expect(row).toEqual({ label: figure(s, 'harcourt').name, detail: 'already +2, no further regard', tone: 'neutral' })
+      checked++
+    }
+    expect(checked).toBe(3)
+  })
+
   it('decides an order by the odds shown when it was accepted', () => {
     const s = setup(1, 't-hard')
     const shown = orderOdds(s, 't-hard', ['d1'], null).success
@@ -251,6 +282,7 @@ describe('resolveReturns', () => {
 
   it('shows a patron asker’s step down among the failure costs', () => {
     const s = setup(1, 't-patron', 'harcourt')
+    s.renown = 20
     expect(orderView(s)!.failCost.map((c) => c.label)).toEqual(['Renown', 'Sir Josiah Harcourt', 'The dragon'])
   })
 

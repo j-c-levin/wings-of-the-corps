@@ -61,8 +61,8 @@ describe('applyEffects', () => {
     expect(c).toEqual({ label: 'Renown', detail: '-2', tone: 'bad' })
   })
 
-  it('a renown loss from nothing is neutral', () => {
-    expect(apply({ t: 'renown', by: -3 })).toEqual({ label: 'Renown', detail: '0', tone: 'neutral' })
+  it('reports no row for a renown or coin change that moves nothing', () => {
+    expect(applyEffects(s, [{ t: 'renown', by: -3 }, { t: 'coin', by: -2 }, { t: 'renown', by: 0 }], {})).toEqual([])
   })
 
   it('coin changes and floors at zero', () => {

@@ -120,7 +120,7 @@ function effectsOf(s: GameState, o: OptionTemplate, slots: Slots): Effect[] {
 
 export type OptionLock = 'coin' | 'dragon' | 'standing' | 'other'
 
-export function optionAvailability(
+function optionAvailability(
   s: GameState,
   o: OptionTemplate,
   slots: Slots,

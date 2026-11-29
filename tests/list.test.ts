@@ -14,6 +14,7 @@ import {
   listSpeak,
   listStanding,
   speakPreview,
+  openList,
 } from '../src/game/list'
 import { eligibleCandidates, figure, officer } from '../src/game/state'
 import { continueTurn, newMission, putForward } from '../src/game/turn'
@@ -335,11 +336,30 @@ describe('after a list', () => {
     expect(s.result!.text).toMatch(/no officer/i)
   })
 
-  it('an officer away as a rider may still be the candidate', () => {
-    const s = toLaterList(11, 'reeve', (x) => {
-      x.active.push({ templateId: 'despatch', askerId: null, dragonIds: [], riderId: 'reeve', returnsOn: x.turn + 9 })
-    })
-    expect(s.phase).toBe('list')
+  it('an officer away as a rider cannot be put forward, and alone leaves the list to pass', () => {
+    const s = toScripted(11, 'edmund')
+    runRoom(s)
+    listCall(s, 'barham')
+    finish(s)
+    s.turn = s.nextList.onTurn - 1
+    s.active.push({ templateId: 'despatch', askerId: null, dragonIds: [], riderId: 'reeve', returnsOn: s.turn + 9 })
+    continueTurn(s)
+    expect(eligibleCandidates(s).map((o) => o.id)).not.toContain('reeve')
+    expect(() => putForward(s, 'reeve')).toThrow()
+    for (const o of s.officers) if (o.rank !== 'captain' && o.id !== 'reeve') o.status = 'gone'
+    expect(eligibleCandidates(s)).toEqual([])
+    putForward(s, null)
+    expect(s.result!.text).toMatch(/no officer.*away on an order/i)
+  })
+
+  it('refuses to open a list for a candidate who has since ridden out', () => {
+    const s = toScripted(11, 'edmund')
+    runRoom(s)
+    listCall(s, 'barham')
+    finish(s)
+    s.candidateId = 'reeve'
+    s.active.push({ templateId: 'despatch', askerId: null, dragonIds: [], riderId: 'reeve', returnsOn: s.turn + 9 })
+    expect(() => openList(s)).toThrow(/cannot stand/)
   })
 })
 

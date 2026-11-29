@@ -7,7 +7,7 @@ const listOf = (xs: string[]) =>
   xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`
 
 function opening(s: GameState): string {
-  const expected = Math.round(s.expectation)
+  const expected = Math.ceil(s.expectation)
   if (s.ending === 'promoted') {
     return `Turn ${s.turn}. The Admiralty gives you a bigger covert: ${s.renown} renown against the ${RENOWN_GOAL} asked of you, and your name is known.`
   }
