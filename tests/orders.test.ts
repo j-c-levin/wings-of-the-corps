@@ -23,6 +23,7 @@ import {
   ORDERS,
   acceptOrder,
   declineOrder,
+  flyable,
   offerOrder,
   orderOdds,
   orderView,
@@ -432,7 +433,7 @@ describe('offerOrder', () => {
     }
   })
 
-  it('does not offer the same template again within the gap', () => {
+  it('offers every flyable template once before any repeats, then the least recently used', () => {
     const s = setup(1, 't-easy')
     const offered: string[] = []
     while (offerOrder(s)) {
@@ -441,9 +442,12 @@ describe('offerOrder', () => {
       expect(offered).not.toContain(c.templateId)
       offered.push(c.templateId)
     }
-    expect(offered).toHaveLength(Object.values(ORDERS).filter((o) => o.when?.(s) ?? true).length)
-    s.turn += EVENT_GAP
-    expect(offerOrder(s)).toBe(true)
+    const flyableNow = Object.values(ORDERS).filter((o) => (o.when?.(s) ?? true) && flyable(s, o))
+    expect(offered).toHaveLength(flyableNow.length)
+    for (const [i, id] of offered.entries()) s.seen[`order:${id}`] = i
+    s.turn += EVENT_GAP + offered.length
+    offerOrder(s)
+    expect(s.current).toMatchObject({ kind: 'order', templateId: offered[0] })
   })
 
   it('draws an Admiralty order when no patron qualifies', () => {

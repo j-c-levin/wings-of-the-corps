@@ -24,11 +24,12 @@ import {
   TEMPERS,
 } from './content/cast'
 import { VOICES, type Voice } from './content/room'
+import { GRIEVANCE, MORE_CANDIDATE_NAMES, PUSH_KIN, PUSH_PLAIN } from './remarks'
 import { applyEffects } from './effects'
 import { LAST_LIST, LAST_LIST_WON, stoodKey } from './flags'
 import { int, pick } from './rng'
 import { figure, moveTier, officer, scheduleNextList, sitOutList } from './state'
-import type { Breed, Candidate, Figure, GameState, ListMove, ListState, Tier } from './types'
+import type { Breed, Candidate, FieldEntry, Figure, GameState, ListMove, ListState, Tier } from './types'
 
 export const ONE_FRIEND = 'You have one friend in this room'
 
@@ -47,6 +48,7 @@ const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seven
 const ordinal = (n: number) => ORDINALS[n - 1] ?? `${n}th`
 const pronoun = (f: Figure) => (f.gender === 'f' ? 'she' : 'he')
 const possessive = (f: Figure) => (f.gender === 'f' ? 'her' : 'his')
+const objective = (f: Figure) => (f.gender === 'f' ? 'her' : 'him')
 
 function take<T>(s: GameState, xs: T[]): T {
   return xs.splice(int(s, 0, xs.length - 1), 1)[0]
@@ -91,33 +93,62 @@ function remaining(l: ListState): Breed[] {
   return left
 }
 
+const NAMES = [...RIVAL_CANDIDATE_NAMES, ...MORE_CANDIDATE_NAMES]
+
+function enter(s: GameState, backer: string, name?: string): FieldEntry {
+  const used = new Set(s.field.map((e) => e.name))
+  const free = NAMES.filter((n) => !used.has(n))
+  const chosen = name ?? (free.length ? take(s, free) : `Lt. Candidate ${s.field.length + 1}`)
+  const e: FieldEntry = { id: `r${s.field.length + 1}`, name: chosen, backer, won: false }
+  s.field.push(e)
+  return e
+}
+
+const rivalBackers = (s: GameState) => s.figures.filter((f) => f.role === 'rival').map((f) => f.name)
+
 function scriptedField(s: GameState): Candidate[] {
-  const backers = [...s.figures.filter((f) => f.role === 'rival').map((f) => f.name), ...OUTSIDER_BACKERS]
-  return SCRIPTED_FIELD.map((r, i) => ({
-    id: `c${i + 1}`,
-    name: RIVAL_CANDIDATE_NAMES[i],
-    backer: backers[i],
-    score: r.score,
-    isPlayer: false,
-    lifts: [...r.lifts],
-    claimed: null,
-  }))
+  const backers = [...rivalBackers(s), ...OUTSIDER_BACKERS]
+  return SCRIPTED_FIELD.map((r, i) => {
+    const e = enter(s, backers[i], NAMES[i])
+    return { id: e.id, name: e.name, backer: e.backer, score: r.score, isPlayer: false, lifts: [...r.lifts], claimed: null }
+  })
 }
 
 function randomField(s: GameState, number: number): Candidate[] {
   const table = FIELD_BY_LIST[Math.min(number, 4)]
-  const names = [...RIVAL_CANDIDATE_NAMES]
-  const outsiders = [...OUTSIDER_BACKERS]
-  const rivals = s.figures.filter((f) => f.role === 'rival').map((f) => f.name)
-  return Array.from({ length: table.size - 1 }, (_, i) => ({
-    id: `c${i + 1}`,
-    name: take(s, names),
-    backer: rivals[i] ?? take(s, outsiders),
+  const slots = table.size - 1
+  const rivals = rivalBackers(s)
+  const chosen = rivals.map((b) => s.field.find((e) => !e.won && e.backer === b) ?? enter(s, b))
+  const returning = s.field.filter((e) => !e.won && !rivals.includes(e.backer))
+  while (chosen.length < slots && returning.length) chosen.push(take(s, returning))
+  const outsiders = OUTSIDER_BACKERS.filter((b) => !chosen.some((e) => e.backer === b))
+  while (chosen.length < slots) chosen.push(enter(s, take(s, outsiders)))
+  return chosen.map((e) => ({
+    id: e.id,
+    name: e.name,
+    backer: e.backer,
     score: int(s, table.open[0], table.open[1]),
     isPlayer: false,
     lifts: Array.from({ length: LIST_ROUNDS }, () => int(s, table.lift[0], table.lift[1])),
     claimed: null,
   }))
+}
+
+const article = (title: string) => title.replace(/^(The|A|An) /, (w) => w.toLowerCase())
+
+function remark(s: GameState, l: ListState, f: Figure, cand: Candidate): string {
+  const said = new Set([...l.moves, ...l.pending].map((m) => m.text))
+  const render = (t: string) => t.replaceAll('{who}', f.name).replaceAll('{cand}', cand.name)
+  const grievances = [...f.memory].reverse().flatMap((line) => {
+    const prefix = Object.keys(GRIEVANCE).find((p) => line.startsWith(p))
+    return prefix ? GRIEVANCE[prefix].map((t) => render(t.replaceAll('{what}', article(line.slice(prefix.length))))) : []
+  })
+  const named = grievances.filter((t) => !said.has(t))
+  if (named.length) return named[0]
+  const kin = officer(s, cand.id).kinOf !== null
+  const plain = [...PUSH_PLAIN, ...(kin ? PUSH_KIN : [])].map(render)
+  const fresh = plain.filter((t) => !said.has(t))
+  return pick(s, fresh.length ? fresh : plain)
 }
 
 const isKin = (s: GameState, l: ListState, f: Figure) => officer(s, yours(l).id).kinOf === f.id
@@ -126,15 +157,18 @@ function fillRoom(s: GameState, l: ListState): void {
   const you = yours(l)
   const round = l.round
   const pending = l.pending
+  const kinOf = officer(s, you.id).kinOf
   for (const c of l.candidates) {
     const delta = c.lifts[round - 1] ?? 0
     if (c.isPlayer || delta === 0) continue
+    if (round === 1 && s.figures.some((f) => f.name === c.backer && f.tier === 3)) continue
     const text = voice(s, l, delta > 0 ? 'rise' : 'fall', c.backer, c.name)
     pending.push({ round, who: c.backer, text, candidateId: c.id, delta })
   }
   for (const f of s.figures) {
+    if (f.id === kinOf) continue
     if (f.tier < 0 && round <= HOSTILE_PUSH[String(f.tier) as keyof typeof HOSTILE_PUSH]) {
-      pending.push({ round, who: f.name, text: voice(s, l, 'push', f.name, you.name), candidateId: you.id, delta: -1 })
+      pending.push({ round, who: f.name, text: remark(s, l, f, you), candidateId: you.id, delta: -1 })
     }
   }
   if (round === 1) {
@@ -198,26 +232,83 @@ function applyMove(l: ListState, m: ListMove): void {
   resort(l)
 }
 
-function callOutcome(s: GameState, l: ListState, f: Figure): CallPreview & { strained: boolean } {
+type Terms = CallPreview & { strained: boolean }
+
+function callTerms(f: Figure, calls: number, kin: boolean): Terms {
   const tier = f.tier
   const none = { lift: 0, after: tier, strained: f.strained, available: false }
-  if (tier === 0) return { ...none, note: 'Owes you nothing and gives you nothing' }
-  if (tier < 0) return { ...none, note: 'Hostile: would sooner speak against you than for you' }
-  const calls = l.callsMade[f.id] ?? 0
+  if (tier <= 0) return { ...none, note: hostileTerms(f, kin) }
   if (calls >= CALLS_PER_LIST) return { ...none, note: 'Has spoken for you twice already at this list' }
-  const kin = isKin(s, l, f)
   const lift = CALL_LIFT[tier as 1 | 2 | 3] + (kin ? KIN_BONUS : 0)
   const free = { lift, after: tier, strained: f.strained, available: true }
-  if (kin) return { ...free, note: `Speaks for ${possessive(f)} own kin; costs nothing` }
-  if (tier === 3) return { ...free, note: 'Ride or die; costs nothing' }
+  if (kin && calls === 0) return { ...free, note: `For ${possessive(f)} own kin: speaks for +${lift}, free once this list` }
+  if (tier === 3) return { ...free, note: `Ride or die: speaks for +${lift} at no cost, twice a list` }
   if (tier === 2) {
     return calls === 0
-      ? { ...free, note: 'Deeply in your debt; costs nothing' }
-      : { ...free, after: 1, note: 'Asked twice at one list: will stand at +1 after this' }
+      ? { ...free, note: `Speaks for +${lift} at no cost; a second call at this list drops ${objective(f)} to +1` }
+      : { ...free, after: 1, note: `Speaks for +${lift}, then drops to +1: asked twice at one list` }
   }
   return f.strained
-    ? { ...free, after: 0, strained: false, note: `Called on twice running: ${pronoun(f)} will owe you nothing after this` }
-    : { ...free, strained: true, note: 'Will speak for you, and will not be so easily asked again' }
+    ? { ...free, after: 0, strained: false, note: `Speaks for +${lift}, then slips to 0: asked once already` }
+    : { ...free, strained: true, note: `Speaks once for +${lift}; a second time and ${pronoun(f)} slips to 0` }
+}
+
+function hostileTerms(f: Figure, kin: boolean): string {
+  if (f.tier === 0) return 'Owes you nothing: will neither speak for you nor against you'
+  if (kin) return `Hostile, but will not speak against ${possessive(f)} own kin`
+  const rounds = Math.min(LIST_ROUNDS, HOSTILE_PUSH[String(f.tier) as keyof typeof HOSTILE_PUSH])
+  const when =
+    rounds >= LIST_ROUNDS
+      ? 'in every round'
+      : rounds === 1
+        ? 'in round 1'
+        : rounds === 2
+          ? 'in rounds 1 and 2'
+          : `in rounds 1 to ${rounds}`
+  return `Speaks against you ${when}: −1${rounds > 1 ? ' each' : ''}`
+}
+
+const MEANING: Record<Tier, (f: Figure) => string> = {
+  3: () => 'Ride or die. There for you no matter what.',
+  2: () => 'Helps in material ways. Can be called on regularly; deeply in your debt.',
+  1: (f) => `Will speak up for you: a little support. Called on too often, ${pronoun(f)} slips to 0.`,
+  0: () => 'Owes you nothing and gives you nothing.',
+  [-1]: () => 'Hostile.',
+  [-2]: (f) => `Goes out of ${possessive(f)} way to see you disappointed.`,
+  [-3]: (f) => `Will spite you even when it does ${objective(f)} no good.`,
+}
+
+function spokeForOwn(l: ListState, f: Figure): boolean {
+  const you = yours(l)
+  return [...l.moves, ...l.pending].some((m) => m.round === l.round && m.who === f.name && m.candidateId !== you.id)
+}
+
+function callOutcome(s: GameState, l: ListState, f: Figure): Terms {
+  const terms = callTerms(f, l.callsMade[f.id] ?? 0, isKin(s, l, f))
+  if (terms.available && spokeForOwn(l, f)) {
+    return { ...terms, lift: 0, available: false, note: `Has spoken for ${possessive(f)} own candidate this round` }
+  }
+  return terms
+}
+
+export function figureRead(s: GameState, figureId: string): { meaning: string; atList: string } {
+  const f = figure(s, figureId)
+  const l = s.phase === 'list' ? s.list : null
+  const kinNow = l ? isKin(s, l, f) : false
+  const terms = callTerms(f, l?.callsMade[f.id] ?? 0, kinNow)
+  const parts = [terms.note]
+  if (f.tier === 3) parts.unshift(`Speaks for you unasked in round 1, +${CALL_LIFT[3] + (kinNow ? KIN_BONUS : 0)}`)
+  const kin = s.officers.find((o) => o.kinOf === f.id && o.status === 'serving' && o.rank !== 'captain')
+  if (kin && !kinNow) {
+    parts.push(
+      f.tier > 0
+        ? `If you put forward ${kin.name}: +${KIN_BONUS} more, and the first call each list is free`
+        : f.tier < 0
+          ? `If you put forward ${kin.name}, ${pronoun(f)} holds ${possessive(f)} tongue`
+          : `If you put forward ${kin.name}, still nothing while ${pronoun(f)} stands at 0`,
+    )
+  }
+  return { meaning: MEANING[f.tier](f), atList: `${parts.join('. ')}.` }
 }
 
 function canCall(s: GameState, l: ListState): boolean {
@@ -331,8 +422,8 @@ export function listHold(s: GameState): void {
 function endRound(s: GameState, l: ListState): void {
   if (l.round < l.rounds) {
     l.round++
-    l.stage = 'room'
     fillRoom(s, l)
+    l.stage = l.pending.length ? 'room' : 'player'
     return
   }
   l.stage = 'claim'
@@ -375,6 +466,10 @@ function standingSummary(l: ListState): string[] {
 
 function settle(s: GameState, l: ListState): void {
   const you = yours(l)
+  for (const c of l.candidates) {
+    const e = s.field.find((x) => x.id === c.id)
+    if (e && c.claimed) e.won = true
+  }
   l.won = you.claimed
   l.account.push(...standingSummary(l))
   l.account.push(`${you.name} finished ${ordinal(positionOf(l))} of ${cardinal(l.candidates.length)}.`)
@@ -472,10 +567,20 @@ export function listAdvance(s: GameState): void {
   }
 }
 
-export function listStanding(s: GameState): { position: number; eggsLeft: Breed[]; inReach: boolean } {
+export function listStanding(s: GameState): {
+  position: number
+  eggsLeft: Breed[]
+  inReach: boolean
+  rowsInReach: number
+} {
   const l = running(s)
   const position = positionOf(l)
   const eggsLeft = remaining(l)
   const above = l.candidates.slice(0, position - 1).filter((c) => c.claimed).length
-  return { position, eggsLeft, inReach: yours(l).claimed !== null || position <= eggsLeft.length + above }
+  return {
+    position,
+    eggsLeft,
+    inReach: yours(l).claimed !== null || position <= eggsLeft.length + above,
+    rowsInReach: Math.min(l.eggs.length, l.candidates.length),
+  }
 }

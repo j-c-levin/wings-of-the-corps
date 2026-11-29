@@ -120,11 +120,11 @@ describe('calling on people', () => {
     runRoom(s)
     const fresh = callPreview(s, 'barham')
     expect(fresh).toMatchObject({ lift: CALL_LIFT[1], after: 1, available: true })
-    expect(fresh.note).toMatch(/not be so easily asked again/)
+    expect(fresh.note).toBe('Speaks once for +2; a second time and he slips to 0')
     figure(s, 'barham').strained = true
     const strained = callPreview(s, 'barham')
     expect(strained).toMatchObject({ lift: CALL_LIFT[1], after: 0, available: true })
-    expect(strained.note).toMatch(/owe you nothing/)
+    expect(strained.note).toBe('Speaks for +2, then slips to 0: asked once already')
   })
 
   it('applies exactly what the preview said', () => {

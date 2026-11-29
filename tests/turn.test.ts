@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { CREEP_STEP, EGGS_BY_LIST, EXPECT_CREEP, EXPECT_CREEP_FROM, LIST_TURNS, MAX_DRAGONS } from '../src/game/balance'
+import { DRAGON_CREEP, EGGS_BY_LIST, EXPECT_CREEP, EXPECT_CREEP_FROM, LIST_TURNS, MAX_DRAGONS } from '../src/game/balance'
 import { choose, currentView } from '../src/game/events'
 import {
   callPreview,
@@ -107,18 +107,18 @@ describe('continueTurn', () => {
     expect(s.expectation).toBeCloseTo(EXPECT_CREEP)
   })
 
-  it('creeps by the dragons held, or by how long the berth has been held if more', () => {
+  it('creeps a little faster for each dragon held, and not with time', () => {
     const s = afterFirstList()
-    s.renown = 500
-    s.turn = CREEP_STEP * 2 - 1
+    s.renown = 40
+    s.turn = 30
     s.expectation = 0
     continueTurn(s)
-    expect(s.expectation).toBeCloseTo(EXPECT_CREEP * 2)
-    expect(creep(s)).toBeCloseTo(EXPECT_CREEP * 2)
-    s.turn = CREEP_STEP * 9
-    expect(creep(s)).toBeCloseTo(EXPECT_CREEP * MAX_DRAGONS)
-    s.turn = 10
-    expect(creep(s)).toBeCloseTo(EXPECT_CREEP * s.dragons.length)
+    expect(s.expectation).toBeCloseTo(EXPECT_CREEP)
+    expect(creep(s)).toBeCloseTo(EXPECT_CREEP)
+    s.turn = 70
+    expect(creep(s)).toBeCloseTo(EXPECT_CREEP)
+    s.dragons.push({ ...s.dragons[0], id: 'd2' }, { ...s.dragons[0], id: 'd3' })
+    expect(creep(s)).toBeCloseTo(EXPECT_CREEP * (1 + DRAGON_CREEP * (MAX_DRAGONS - 1)))
   })
 
   it('ends with the wing lost when the last dragon is gone after the first list', () => {

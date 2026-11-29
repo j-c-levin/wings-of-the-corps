@@ -1,11 +1,11 @@
-import { EVENT_GAP, ORDER_SHARE, QUIET_COST, SQUEEZE_SHARE } from './balance'
+import { EVENT_GAP, EXTREME_WEIGHT, ORDER_SHARE, QUIET_COST } from './balance'
 import { ALL_EVENTS } from './content/events'
 import { OPENING_ID, SPONSORSHIP } from './content/events/opening'
 import { applyEffects, fill, previewEffects } from './effects'
-import { offerOrder } from './orders'
+import { leastRecent, offerOrder } from './orders'
 import { chance, next, pick } from './rng'
-import { Unresolvable, figure, freeDragons, officer } from './state'
-import type { Change, Effect, EventTemplate, GameState, OptionTemplate, Slots } from './types'
+import { Unresolvable, figure, freeDragons, officer, remember } from './state'
+import type { Change, Effect, EventTemplate, GameState, OptionTemplate, Slots, Tier } from './types'
 
 export { OPENING_ID }
 export const QUIET_ID = 'quiet'
@@ -73,25 +73,39 @@ export function eligibleEvents(s: GameState): string[] {
     .map((t) => t.id)
 }
 
+function tempered(s: GameState): GameState | null {
+  if (!s.figures.some((f) => Math.abs(f.tier) >= 2)) return null
+  const t = structuredClone(s)
+  for (const f of t.figures) f.tier = Math.max(-1, Math.min(1, f.tier)) as Tier
+  return t
+}
+
+export function eventWeight(s: GameState, t: EventTemplate, calm: GameState | null = tempered(s)): number {
+  const base = t.weight ?? 1
+  if (!calm || !t.when) return base
+  return t.when(calm) ? base : base * EXTREME_WEIGHT
+}
+
 function drawEvent(s: GameState): boolean {
-  const pool = eligibleEvents(s).map((id) => EVENTS[id])
-  while (pool.length > 0) {
-    const total = pool.reduce((n, t) => n + (t.weight ?? 1), 0)
+  const calm = tempered(s)
+  let left = eligibleEvents(s).map((id) => EVENTS[id])
+  while (left.length > 0) {
+    const pool = leastRecent(left, (t) => s.seen[t.id])
+    const weights = pool.map((t) => eventWeight(s, t, calm))
+    const total = weights.reduce((n, w) => n + w, 0)
     let r = next(s) * total
-    const i = Math.max(0, pool.findIndex((t) => (r -= t.weight ?? 1) < 0))
+    const i = Math.max(0, weights.findIndex((w) => (r -= w) < 0))
     if (instantiate(s, pool[i].id)) return true
-    pool.splice(i, 1)
+    left = left.filter((t) => t !== pool[i])
   }
   return false
 }
 
 export function pickNext(s: GameState): void {
-  const squeeze = chance(s, SQUEEZE_SHARE)
-  const free = squeeze ? Infinity : freeDragons(s).length
-  const wantOrder = free > 0 && chance(s, ORDER_SHARE)
-  if (wantOrder && offerOrder(s, free)) return
+  const wantOrder = freeDragons(s).length > 0 && chance(s, ORDER_SHARE)
+  if (wantOrder && offerOrder(s)) return
   if (drawEvent(s)) return
-  if (offerOrder(s, free) || offerOrder(s)) return
+  if (offerOrder(s)) return
   instantiate(s, QUIET_ID)
 }
 
@@ -188,11 +202,14 @@ export function choose(s: GameState, optionId: string): void {
   if (!o) throw new Error(`unknown option ${optionId}`)
   const { available, reason } = optionAvailability(s, o, c.slots)
   if (!available) throw new Error(reason ?? 'option unavailable')
+  const before = new Map(s.figures.map((f) => [f.id, f.tier]))
   const changes = [
     ...applyEffects(s, effectsOf(s, o, c.slots), c.slots),
     ...sponsorChanges(s, t.id, o.id, true),
   ]
-  s.result = { title: fill(t.title, c.slots, s), text: fill(o.result, c.slots, s), changes }
+  const title = fill(t.title, c.slots, s)
+  for (const f of s.figures) if (f.tier < before.get(f.id)!) remember(s, f.id, `Slighted: ${title}`)
+  s.result = { title, text: fill(o.result, c.slots, s), changes }
   s.current = null
   s.phase = 'result'
 }

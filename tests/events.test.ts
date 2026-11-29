@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { EVENT_GAP, ORDER_SHARE, SQUEEZE_SHARE } from '../src/game/balance'
+import { EVENT_GAP, ORDER_SHARE } from '../src/game/balance'
 import { PATRON_A_ID, PATRON_B_ID } from '../src/game/content/cast'
 import {
   EVENTS,
@@ -233,9 +233,18 @@ describe('pickNext', () => {
   it('falls back to an order when no event is eligible', () => {
     const s = baseState(1)
     s.turn = 20
+    s.dragons.push({ id: 'd1', name: 'd1', breed: 'winchester', captainId: 'edmund', temper: 'proud', awayUntil: null, mendingUntil: null })
     for (const id of Object.keys(EVENTS)) s.seen[id] = 20
     pickNext(s)
     expect(s.current?.kind).toBe('order')
+  })
+
+  it('falls back to a quiet week when no event is eligible and no dragon is free', () => {
+    const s = baseState(1)
+    s.turn = 20
+    for (const id of Object.keys(EVENTS)) s.seen[id] = 20
+    pickNext(s)
+    expect(s.current).toMatchObject({ kind: 'event', templateId: QUIET_ID })
   })
 })
 
@@ -262,15 +271,14 @@ describe('pickNext and free dragons', () => {
   }
   const isOrder = (s: GameState) => s.current?.kind === 'order'
 
-  it('prefers events while no dragon is free, short of a deliberate squeeze', () => {
-    expect(share([winchester('d1', 30)], isOrder)).toBeLessThan(SQUEEZE_SHARE)
-    expect(share([winchester('d1', 30)], isOrder)).toBeGreaterThan(0)
-    expect(Math.abs(share([winchester('d1', null)], isOrder) - ORDER_SHARE * (1 - SQUEEZE_SHARE) - SQUEEZE_SHARE * ORDER_SHARE)).toBeLessThan(0.08)
+  it('never offers an order while no dragon is free', () => {
+    expect(share([winchester('d1', 30)], isOrder)).toBe(0)
+    expect(Math.abs(share([winchester('d1', null)], isOrder) - ORDER_SHARE)).toBeLessThan(0.08)
   })
 
-  it('offers an order for more dragons than are free only as a squeeze', () => {
+  it('never offers an order for more dragons than are free', () => {
     const pairOffered = (s: GameState) => s.current?.kind === 'order' && ORDERS[s.current.templateId].dragons === 2
-    expect(share([winchester('d1', null), winchester('d2', 30)], pairOffered)).toBeLessThan(SQUEEZE_SHARE / 2)
+    expect(share([winchester('d1', null), winchester('d2', 30)], pairOffered)).toBe(0)
   })
 })
 

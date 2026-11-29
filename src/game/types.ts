@@ -120,6 +120,20 @@ export interface ActiveOrder {
   returnsOn: number
   success?: number
   failRenown?: number
+  pay?: Pay
+}
+
+export interface Pay {
+  renown: number
+  coin: number
+  regard: boolean
+}
+
+export interface FieldEntry {
+  id: string
+  name: string
+  backer: string
+  won: boolean
 }
 
 export type Current =
@@ -194,6 +208,8 @@ export interface GameState {
   nextList: { onTurn: number; number: number; eggs: Breed[] }
   listEdge: number
   candidateId: string | null
+  field: FieldEntry[]
+  lostDragons: string[]
   chronicle: string[]
   epilogue: string[]
 }

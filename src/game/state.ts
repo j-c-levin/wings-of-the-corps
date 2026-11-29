@@ -1,5 +1,6 @@
 import {
   EGGS_BY_LIST,
+  EXPECT_CAP,
   EXPECT_SHARE,
   LIST_EVERY,
   LIST_REOPEN,
@@ -14,6 +15,7 @@ import {
   VERSION,
 } from './balance'
 import { FIGURES, STARTING_OFFICERS } from './content/cast'
+import { writeEpilogue } from './ending'
 import { pick } from './rng'
 import type { Breed, Change, Dragon, Figure, GameState, Officer, Tier } from './types'
 
@@ -43,6 +45,8 @@ export function baseState(seed: number): GameState {
     nextList: { onTurn: LIST_TURNS[0], number: 1, eggs: ['yellowReaper', 'greyCopper', 'winchester'] },
     listEdge: 0,
     candidateId: null,
+    field: [],
+    lostDragons: [],
     chronicle: [],
     epilogue: [],
   }
@@ -69,7 +73,16 @@ export function moveTier(s: GameState, figureId: string, by: number): Tier {
 
 export function gainRenown(s: GameState, by: number): void {
   s.renown = Math.max(0, s.renown + by)
-  if (by > 0) s.expectation += by * EXPECT_SHARE
+  if (by > 0) raiseExpectation(s, by * EXPECT_SHARE)
+}
+
+export function raiseExpectation(s: GameState, by: number): void {
+  s.expectation = Math.max(s.expectation, Math.min(EXPECT_CAP, s.expectation + by))
+}
+
+export function remember(s: GameState, figureId: string, line: string): void {
+  const f = s.figures.find((x) => x.id === figureId)
+  if (f && f.memory.at(-1) !== line) f.memory.push(line)
 }
 
 export function freeDragons(s: GameState): Dragon[] {
@@ -84,7 +97,9 @@ export function checkEnding(s: GameState): void {
   if (s.renown >= RENOWN_GOAL) s.ending = 'promoted'
   else if (s.underFor >= UNDER_LIMIT) s.ending = 'relieved'
   else if (s.nextList.number > 1 && s.dragons.length === 0) s.ending = 'wing-lost'
-  if (s.ending) s.phase = 'ended'
+  if (!s.ending) return
+  s.phase = 'ended'
+  s.epilogue = writeEpilogue(s)
 }
 
 export function eligibleCandidates(s: GameState): Officer[] {
@@ -93,10 +108,35 @@ export function eligibleCandidates(s: GameState): Officer[] {
   )
 }
 
-export function standingRead(s: GameState): { word: 'secure' | 'watched' | 'in danger'; goal: number } {
+export type StandingWord = 'secure' | 'comfortable' | 'watched' | 'in danger' | 'patience nearly spent'
+
+export function standingRead(s: GameState): { word: StandingWord; goal: number } {
   const margin = s.renown - s.expectation
-  const word = margin < 0 ? 'in danger' : margin < STANDING_MARGIN ? 'watched' : 'secure'
+  const word: StandingWord =
+    margin < 0
+      ? s.underFor >= UNDER_LIMIT - 2 || margin <= -2 * STANDING_MARGIN
+        ? 'patience nearly spent'
+        : 'in danger'
+      : margin < STANDING_MARGIN
+        ? 'watched'
+        : margin < 2 * STANDING_MARGIN
+          ? 'comfortable'
+          : 'secure'
   return { word, goal: RENOWN_GOAL }
+}
+
+export function dragonStatus(
+  s: GameState,
+  dragonId: string,
+): { state: 'home' | 'away' | 'mending'; until: number | null } {
+  const d = dragon(s, dragonId)
+  if ((d.awayUntil ?? 0) > s.turn) return { state: 'away', until: d.awayUntil }
+  if ((d.mendingUntil ?? 0) > s.turn) return { state: 'mending', until: d.mendingUntil }
+  return { state: 'home', until: null }
+}
+
+export function turnsToList(s: GameState): number | null {
+  return s.nextList.onTurn >= NO_MORE_LISTS ? null : Math.max(0, s.nextList.onTurn - s.turn)
 }
 
 export function scheduleNextList(s: GameState): void {

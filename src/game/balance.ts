@@ -1,25 +1,32 @@
 import type { Breed } from './types'
 
-export const VERSION = 2
-export const RENOWN_GOAL = 50
-export const EXPECT_CREEP = 0.55
+export const VERSION = 3
+export const RENOWN_GOAL = 45
+export const EXPECT_CREEP = 0.8
+export const DRAGON_CREEP = 0.25
 export const EXPECT_CREEP_FROM = 16
-export const CREEP_STEP = 25
 export const EXPECT_SHARE = 0.1
+export const EXPECT_CAP = 33
 export const UNDER_LIMIT = 5
-export const RELIEF_FROM = 15
+export const RELIEF_FROM = 17
 export const STANDING_MARGIN = 5
 export const MAX_DRAGONS = 3
-export const POWER = { winchester: 1, greyling: 1, greyCopper: 2, yellowReaper: 3 }
-export const BASE_SUCCESS = [0.92, 0.8, 0.45, 0.25]
-export const POWER_STEP = 0.1, SKILL_STEP = 0.03, SKILL_BASE = 3
+export const POWER = { winchester: 1, greyling: 1.5, greyCopper: 2, yellowReaper: 3 }
+export const BASE_SUCCESS = [0.92, 0.8, 0.4, 0.25]
+export const POWER_STEP = 0.12, POWER_SHORT_STEP = 0.2, SKILL_STEP = 0.03, SKILL_BASE = 3
 export const ODDS_FLOOR = 0.05, ODDS_CEIL = 0.98
-export const ORDER_RENOWN = [2, 8, 8, 11], FAIL_RENOWN = [1, 3, 18, 28], DECLINE_RENOWN = [1, 1, 1, 2]
-export const FAIL_SHARE = 0.2
-export const ORDER_COIN = [5, 10, 20, 35]
+export const ORDER_RENOWN = [2, 6, 13, 18], FAIL_RENOWN = [1, 3, 20, 28], DECLINE_RENOWN = [1, 1, 1, 2]
+export const FAIL_SHARE = 0.25
+export const STAKES_RENOWN = { wounds: 0, officer: 3, dragon: 5 }
+export const AWAY_EXTRA = [0, 0, 1, 1]
+export const OFFER_WEIGHT = [1, 1, 2, 2.5]
+export const HARD_FROM = 12, EARLY_HARD_WEIGHT = 0.3
+export const PAY_SHARE = 0.15
+export const ORDER_COIN = [2, 4, 7, 10]
 export const RECORD_CAPTAIN = 1, RECORD_RIDER = 2
 export const OFFICER_DEATH = 0.5, DRAGON_LOSS = 0.5
 export const WOUND_TURNS = [2, 5]
+export const WOUND_EXTRA = [0, 1, 2, 3]
 export const LIST_TURNS = [2, 13, 24, 35], LIST_EVERY = 11, LIST_REOPEN = 6
 export const LIST_ROUNDS = 3
 export const CALL_LIFT = { 1: 2, 2: 4, 3: 6 }
@@ -30,7 +37,7 @@ export const CALLS_PER_LIST = 2
 export const NO_MORE_LISTS = 9999
 export const JUNIORS = [1, 2], JUNIOR_SKILL = [2, 4]
 export const ORDER_SHARE = 0.5
-export const SQUEEZE_SHARE = 0.2
+export const EXTREME_WEIGHT = 3
 export const EVENT_GAP = 8
 export const QUIET_COST = 10
 
