@@ -17,7 +17,7 @@ export function fill(text: string, slots: Slots, s: GameState): string {
   })
 }
 
-function applyOne(s: GameState, e: Effect, slots: Slots): Change {
+function applyOne(s: GameState, e: Effect, slots: Slots): Change | null {
   const r = (id: string) => slots[id] ?? id
   switch (e.t) {
     case 'tier': {
@@ -34,12 +34,12 @@ function applyOne(s: GameState, e: Effect, slots: Slots): Change {
     case 'renown': {
       const before = s.renown
       gainRenown(s, e.by)
-      return { label: 'Renown', detail: signed(s.renown - before), tone: toneOf(e.by) }
+      return { label: 'Renown', detail: signed(s.renown - before), tone: toneOf(s.renown - before) }
     }
     case 'coin': {
       const before = s.coin
       s.coin = Math.max(0, s.coin + e.by)
-      return { label: 'Coin', detail: signed(s.coin - before), tone: toneOf(e.by) }
+      return { label: 'Coin', detail: signed(s.coin - before), tone: toneOf(s.coin - before) }
     }
     case 'record': {
       const o = officer(s, r(e.officer))
@@ -59,6 +59,7 @@ function applyOne(s: GameState, e: Effect, slots: Slots): Change {
     case 'leave': {
       const o = officer(s, r(e.officer))
       o.status = 'gone'
+      o.heldForDragonId = null
       return { label: o.name, detail: 'leaves the wing', tone: 'bad' }
     }
     case 'hold': {
@@ -79,21 +80,21 @@ function applyOne(s: GameState, e: Effect, slots: Slots): Change {
     }
     case 'queue': {
       s.queue.push({ event: e.event, onTurn: s.turn + e.inTurns, slots: { ...slots } })
-      return { label: 'Later', detail: `something follows in ${e.inTurns} turns`, tone: 'neutral' }
+      return null
     }
     case 'flag': {
       s.flags[e.key] = e.value
-      return { label: e.key, detail: `set to ${e.value}`, tone: 'neutral' }
+      return null
     }
     case 'listEdge': {
       s.listEdge += e.by
-      return { label: 'Next list', detail: `edge ${signed(e.by)}`, tone: toneOf(e.by) }
+      return { label: 'The next list', detail: `${signed(e.by)} for your candidate`, tone: toneOf(e.by) }
     }
   }
 }
 
 export function applyEffects(s: GameState, effects: Effect[], slots: Slots): Change[] {
-  return effects.map((e) => applyOne(s, e, slots))
+  return effects.flatMap((e) => applyOne(s, e, slots) ?? [])
 }
 
 export function previewEffects(s: GameState, effects: Effect[], slots: Slots): Change[] {

@@ -1,6 +1,17 @@
-import { EXPECT_SHARE, LIST_TURNS, RENOWN_GOAL, UNDER_LIMIT, VERSION } from './balance'
+import {
+  EGGS_BY_LIST,
+  EXPECT_SHARE,
+  LIST_EVERY,
+  LIST_TURNS,
+  POWER,
+  RENOWN_GOAL,
+  STANDING_MARGIN,
+  UNDER_LIMIT,
+  VERSION,
+} from './balance'
 import { FIGURES, STARTING_OFFICERS } from './content/cast'
-import type { Dragon, Figure, GameState, Officer, Tier } from './types'
+import { pick } from './rng'
+import type { Breed, Dragon, Figure, GameState, Officer, Tier } from './types'
 
 export function baseState(seed: number): GameState {
   return {
@@ -68,4 +79,26 @@ export function checkEnding(s: GameState): void {
   else if (s.underFor >= UNDER_LIMIT) s.ending = 'relieved'
   else if (s.nextList.number > 1 && s.dragons.length === 0) s.ending = 'wing-lost'
   if (s.ending) s.phase = 'ended'
+}
+
+export function eligibleCandidates(s: GameState): Officer[] {
+  return s.officers.filter(
+    (o) => o.status === 'serving' && o.rank !== 'captain' && o.heldForDragonId === null,
+  )
+}
+
+export function standingRead(s: GameState): { word: 'secure' | 'watched' | 'in danger'; goal: number } {
+  const margin = s.renown - s.expectation
+  const word = margin < 0 ? 'in danger' : margin < STANDING_MARGIN ? 'watched' : 'secure'
+  return { word, goal: RENOWN_GOAL }
+}
+
+export function scheduleNextList(s: GameState): void {
+  const number = s.nextList.number + 1
+  const planned = LIST_TURNS[number - 1] ?? s.nextList.onTurn + LIST_EVERY
+  const table = EGGS_BY_LIST[Math.min(number, 4)]
+  const eggs: Breed[] = [...table.fixed]
+  while (eggs.length < table.count) eggs.push(pick(s, table.pool))
+  eggs.sort((a, b) => POWER[b] - POWER[a])
+  s.nextList = { number, onTurn: Math.max(planned, s.turn + 1), eggs }
 }

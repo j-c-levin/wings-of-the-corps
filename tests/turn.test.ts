@@ -1,0 +1,238 @@
+import { describe, expect, it, vi } from 'vitest'
+import { EGGS_BY_LIST, EXPECT_CREEP, EXPECT_CREEP_FROM, LIST_TURNS } from '../src/game/balance'
+import { choose, currentView } from '../src/game/events'
+import { openList } from '../src/game/list'
+import { ORDERS, acceptOrder, declineOrder, orderView } from '../src/game/orders'
+import { eligibleCandidates, officer, scheduleNextList, standingRead } from '../src/game/state'
+import { continueTurn, newMission, putForward } from '../src/game/turn'
+import type { GameState } from '../src/game/types'
+
+vi.mock('../src/game/list', async () => {
+  const { officer, scheduleNextList } =
+    await vi.importActual<typeof import('../src/game/state')>('../src/game/state')
+  return {
+    openList: vi.fn((s: GameState) => {
+      if (s.candidateId) {
+        officer(s, s.candidateId).rank = 'captain'
+        s.dragons.push({
+          id: `d${s.nextList.number}`,
+          name: `Dragon ${s.nextList.number}`,
+          breed: s.nextList.eggs[s.nextList.eggs.length - 1],
+          captainId: s.candidateId,
+          temper: 'proud',
+          awayUntil: null,
+          mendingUntil: null,
+        })
+      }
+      s.candidateId = null
+      scheduleNextList(s)
+      s.phase = 'result'
+      s.result = { title: 'The list', text: 'Stub.', changes: [] }
+    }),
+  }
+})
+
+function afterFirstList(seed = 1): GameState {
+  const s = newMission(seed)
+  choose(s, 'reeve')
+  continueTurn(s)
+  return s
+}
+
+describe('the opening', () => {
+  it('goes straight from the sponsorship to the scripted list', () => {
+    const s = newMission(1)
+    choose(s, 'edmund')
+    expect(s.phase).toBe('result')
+    vi.mocked(openList).mockClear()
+    continueTurn(s)
+    expect(s.turn).toBe(LIST_TURNS[0])
+    expect(openList).toHaveBeenCalledTimes(1)
+    expect(s.dragons[0].captainId).toBe('edmund')
+    expect(s.nextList.number).toBe(2)
+  })
+})
+
+describe('continueTurn', () => {
+  it('refuses to run outside the result phase', () => {
+    expect(() => continueTurn(newMission(1))).toThrow()
+  })
+
+  it('clears the result and fills reports with what came back', () => {
+    const s = afterFirstList()
+    s.current = { kind: 'order', templateId: Object.values(ORDERS).find((o) => o.dragons === 1)!.id, askerId: null }
+    s.phase = 'event'
+    acceptOrder(s, [s.dragons[0].id], null)
+    expect(s.result).not.toBeNull()
+    s.turn = s.active[0].returnsOn - 1
+    continueTurn(s)
+    expect(s.result).toBeNull()
+    expect(s.reports).toHaveLength(1)
+    s.phase = 'result'
+    continueTurn(s)
+    expect(s.reports).toEqual([])
+  })
+
+  it('fires a due queued event ahead of the deck', () => {
+    const s = afterFirstList()
+    s.queue.push({ event: 'quiet', onTurn: s.turn + 1, slots: { patron: 'wexford' } })
+    continueTurn(s)
+    expect(s.current).toEqual({ kind: 'event', templateId: 'quiet', slots: { patron: 'wexford' } })
+    expect(s.queue).toEqual([])
+  })
+
+  it('creeps expectation from the set turn', () => {
+    const s = afterFirstList()
+    s.renown = 50
+    s.turn = EXPECT_CREEP_FROM - 2
+    continueTurn(s)
+    expect(s.expectation).toBe(0)
+    s.phase = 'result'
+    continueTurn(s)
+    expect(s.expectation).toBeCloseTo(EXPECT_CREEP)
+  })
+
+  it('ends with the wing lost when the last dragon is gone after the first list', () => {
+    const s = afterFirstList()
+    s.dragons = []
+    continueTurn(s)
+    expect(s.ending).toBe('wing-lost')
+    expect(s.phase).toBe('ended')
+    expect(s.current).toBeNull()
+  })
+
+  it('asks whom to put forward at a later list', () => {
+    const s = afterFirstList()
+    s.turn = s.nextList.onTurn - 1
+    continueTurn(s)
+    expect(s.current).toEqual({ kind: 'putForward' })
+    expect(s.phase).toBe('event')
+  })
+})
+
+describe('putForward', () => {
+  function atList(): GameState {
+    const s = afterFirstList()
+    s.turn = s.nextList.onTurn
+    s.current = { kind: 'putForward' }
+    s.phase = 'event'
+    return s
+  }
+
+  it('opens the list with the chosen officer', () => {
+    const s = atList()
+    vi.mocked(openList).mockClear()
+    putForward(s, 'harriet')
+    expect(openList).toHaveBeenCalledTimes(1)
+    expect(officer(s, 'harriet').rank).toBe('captain')
+  })
+
+  it('refuses an officer who is held, a captain or unknown', () => {
+    const s = atList()
+    officer(s, 'pell').heldForDragonId = s.dragons[0].id
+    expect(() => putForward(s, 'pell')).toThrow()
+    expect(() => putForward(s, 'reeve')).toThrow()
+    expect(() => putForward(s, 'nobody')).toThrow()
+  })
+
+  it('standing aside lets the list pass with an account', () => {
+    const s = atList()
+    const number = s.nextList.number
+    putForward(s, null)
+    expect(s.phase).toBe('result')
+    expect(s.result?.text).toMatch(/stood aside/i)
+    expect(s.nextList.number).toBe(number + 1)
+    expect(s.nextList.onTurn).toBeGreaterThan(s.turn)
+  })
+
+  it('with no one eligible the list passes and says why', () => {
+    const s = atList()
+    for (const o of s.officers) if (o.rank !== 'captain') o.status = 'gone'
+    expect(eligibleCandidates(s)).toEqual([])
+    putForward(s, null)
+    expect(s.result?.text).toMatch(/no officer/i)
+  })
+})
+
+describe('scheduleNextList', () => {
+  it('draws eggs by list number from the tables', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const s = newMission(seed)
+      scheduleNextList(s)
+      expect(s.nextList.number).toBe(2)
+      expect(s.nextList.onTurn).toBe(LIST_TURNS[1])
+      expect(s.nextList.eggs).toHaveLength(EGGS_BY_LIST[2].count)
+      expect(s.nextList.eggs).not.toContain('yellowReaper')
+      scheduleNextList(s)
+      expect(s.nextList.eggs).toContain('greyCopper')
+      expect(s.nextList.eggs).toHaveLength(3)
+      scheduleNextList(s)
+      scheduleNextList(s)
+      expect(s.nextList.number).toBe(5)
+      expect(s.nextList.onTurn).toBe(LIST_TURNS[3] + 11)
+      expect(s.nextList.eggs).toContain('yellowReaper')
+    }
+  })
+})
+
+describe('standingRead', () => {
+  it('reads the gap between renown and expectation', () => {
+    const s = newMission(1)
+    s.renown = 30
+    s.expectation = 10
+    expect(standingRead(s).word).toBe('secure')
+    s.expectation = 28
+    expect(standingRead(s).word).toBe('watched')
+    s.expectation = 31
+    expect(standingRead(s).word).toBe('in danger')
+  })
+})
+
+function rng(seed: number): () => number {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = Math.imul(a ^ (a >>> 15), a | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+function playRandomly(s: GameState, next: () => number): void {
+  const pick = <T>(xs: T[]): T => xs[Math.floor(next() * xs.length)]
+  if (s.phase === 'result') return continueTurn(s)
+  const c = s.current
+  if (c?.kind === 'event') {
+    const options = currentView(s)!.options.filter((o) => o.available)
+    expect(options.length).toBeGreaterThan(0)
+    return choose(s, pick(options).id)
+  }
+  if (c?.kind === 'order') {
+    const v = orderView(s)!
+    if (v.freeDragons.length >= v.dragons && next() < 0.7) {
+      const ids = v.freeDragons.slice(0, v.dragons).map((d) => d.id)
+      return acceptOrder(s, ids, v.riders.length && next() < 0.5 ? pick(v.riders).id : null)
+    }
+    return declineOrder(s)
+  }
+  if (c?.kind === 'putForward') {
+    const xs = eligibleCandidates(s)
+    return putForward(s, xs.length && next() < 0.8 ? pick(xs).id : null)
+  }
+  throw new Error(`stuck in phase ${s.phase}`)
+}
+
+describe('a random mission', () => {
+  it('continues 60 turns for seeds 1–50 without throwing and survives JSON', () => {
+    for (let seed = 1; seed <= 50; seed++) {
+      const s = newMission(seed)
+      const next = rng(seed * 7919)
+      let continues = 0
+      while (continues < 60 && s.phase !== 'ended') {
+        if (s.phase === 'result') continues++
+        playRandomly(s, next)
+      }
+      expect(JSON.parse(JSON.stringify(s))).toEqual(s)
+    }
+  })
+})

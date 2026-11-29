@@ -61,6 +61,10 @@ describe('applyEffects', () => {
     expect(c).toEqual({ label: 'Renown', detail: '-2', tone: 'bad' })
   })
 
+  it('a renown loss from nothing is neutral', () => {
+    expect(apply({ t: 'renown', by: -3 })).toEqual({ label: 'Renown', detail: '0', tone: 'neutral' })
+  })
+
   it('coin changes and floors at zero', () => {
     expect(apply({ t: 'coin', by: 10 })).toEqual({ label: 'Coin', detail: '+10', tone: 'good' })
     expect(s.coin).toBe(10)
@@ -99,9 +103,11 @@ describe('applyEffects', () => {
     expect(c.label).toBe('Ned Newt')
   })
 
-  it('leave marks an officer gone', () => {
+  it('leave marks an officer gone and ends any hold', () => {
+    officer(s, 'pell').heldForDragonId = 'd1'
     const c = apply({ t: 'leave', officer: 'pell' })
     expect(officer(s, 'pell').status).toBe('gone')
+    expect(officer(s, 'pell').heldForDragonId).toBeNull()
     expect(c.tone).toBe('bad')
   })
 
@@ -119,19 +125,20 @@ describe('applyEffects', () => {
     expect(c.label).toBe('Argent')
   })
 
-  it('queue schedules an event with the slots', () => {
-    apply({ t: 'queue', event: 'thanks', inTurns: 2 }, { host: PATRON_A_ID })
+  it('queue schedules an event with the slots and shows nothing', () => {
+    expect(applyEffects(s, [{ t: 'queue', event: 'thanks', inTurns: 2 }], { host: PATRON_A_ID })).toEqual([])
     expect(s.queue).toEqual([{ event: 'thanks', onTurn: 6, slots: { host: PATRON_A_ID } }])
   })
 
-  it('flag sets a value', () => {
-    apply({ t: 'flag', key: 'owes', value: 2 })
+  it('flag sets a value and shows nothing', () => {
+    expect(applyEffects(s, [{ t: 'flag', key: 'owes', value: 2 }], {})).toEqual([])
     expect(s.flags.owes).toBe(2)
   })
 
   it('listEdge adjusts the edge', () => {
-    apply({ t: 'listEdge', by: 1 })
+    const c = apply({ t: 'listEdge', by: 1 })
     expect(s.listEdge).toBe(1)
+    expect(c).toMatchObject({ label: 'The next list', tone: 'good' })
   })
 
   it('returns one change per effect, in order', () => {

@@ -1,16 +1,21 @@
+import type { Breed } from './types'
+
 export const VERSION = 2
 export const RENOWN_GOAL = 60
-export const EXPECT_CREEP = 0.6          // per turn, from turn 6
-export const EXPECT_SHARE = 0.35         // of each renown gain
-export const UNDER_LIMIT = 3             // consecutive turns below expectation -> relieved
+export const EXPECT_CREEP = 0.6
+export const EXPECT_CREEP_FROM = 6
+export const EXPECT_SHARE = 0.35
+export const UNDER_LIMIT = 3
+export const STANDING_MARGIN = 5
 export const MAX_DRAGONS = 3
 export const POWER = { winchester: 1, greyling: 1, greyCopper: 2, yellowReaper: 3 }
-export const BASE_SUCCESS = [0.92, 0.8, 0.66, 0.5]       // difficulty 1..4
-export const POWER_STEP = 0.06, SKILL_STEP = 0.03        // per point over minPower / over skill 3
+export const BASE_SUCCESS = [0.92, 0.8, 0.66, 0.5]
+export const POWER_STEP = 0.06, SKILL_STEP = 0.03, SKILL_BASE = 3
+export const ODDS_FLOOR = 0.05, ODDS_CEIL = 0.98
 export const ORDER_RENOWN = [3, 5, 8, 12], FAIL_RENOWN = [2, 4, 6, 8], DECLINE_RENOWN = [1, 2, 3, 4]
 export const ORDER_COIN = [5, 10, 20, 35]
-export const RECORD_CAPTAIN = 1, RECORD_RIDER = 2        // rider only on notable orders
-export const OFFICER_DEATH = 0.35, DRAGON_LOSS = 0.4     // on failure, by stakes
+export const RECORD_CAPTAIN = 1, RECORD_RIDER = 2
+export const OFFICER_DEATH = 0.35, DRAGON_LOSS = 0.4
 export const WOUND_TURNS = [2, 4]
 export const LIST_TURNS = [2, 13, 24, 35], LIST_EVERY = 11
 export const LIST_ROUNDS = 3
@@ -18,4 +23,14 @@ export const CALL_LIFT = { 1: 2, 2: 4, 3: 6 }
 export const HOSTILE_PUSH = { '-1': 1, '-2': 2, '-3': 3 }
 export const SPEAK_COST = 4, SPEAK_LIFT = 2, GIFT_COST = 15, GIFT_LIFT = 1
 export const KIN_BONUS = 1
-export const ORDER_SHARE = 0.45          // fraction of ordinary turns that are orders
+export const ORDER_SHARE = 0.45
+export const EVENT_GAP = 8
+export const QUIET_COST = 10
+
+const ALL_BREEDS: Breed[] = ['winchester', 'greyling', 'greyCopper', 'yellowReaper']
+
+export const EGGS_BY_LIST: Record<number, { count: number; fixed: Breed[]; pool: Breed[] }> = {
+  2: { count: 2, fixed: [], pool: ['winchester', 'greyling', 'greyCopper'] },
+  3: { count: 3, fixed: ['greyCopper'], pool: ALL_BREEDS },
+  4: { count: 3, fixed: ['yellowReaper'], pool: ALL_BREEDS },
+}

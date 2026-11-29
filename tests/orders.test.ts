@@ -1,0 +1,278 @@
+import { beforeAll, describe, expect, it } from 'vitest'
+import {
+  BASE_SUCCESS,
+  DECLINE_RENOWN,
+  ORDER_COIN,
+  ORDER_RENOWN,
+  POWER_STEP,
+  RECORD_CAPTAIN,
+  RECORD_RIDER,
+  SKILL_STEP,
+} from '../src/game/balance'
+import { PATRON_A_ID } from '../src/game/content/cast'
+import {
+  ORDERS,
+  acceptOrder,
+  declineOrder,
+  offerOrder,
+  orderOdds,
+  orderView,
+  resolveReturns,
+} from '../src/game/orders'
+import { baseState, dragon, figure, freeDragons, officer } from '../src/game/state'
+import type { GameState, OrderTemplate } from '../src/game/types'
+
+const template = (id: string, over: Partial<OrderTemplate>): OrderTemplate => ({
+  id,
+  title: `Test ${id}`,
+  body: 'Fly somewhere for {asker}.',
+  asker: 'admiralty',
+  difficulty: 1,
+  stakes: 'wounds',
+  dragons: 1,
+  minPower: 1,
+  awayTurns: 2,
+  notable: false,
+  success: 'It went well.',
+  failure: 'It went badly.',
+  ...over,
+})
+
+beforeAll(() => {
+  for (const t of [
+    template('t-easy', {}),
+    template('t-hard', { difficulty: 3 }),
+    template('t-risky', { difficulty: 4, stakes: 'officer', notable: true }),
+    template('t-patron', { asker: 'patron', difficulty: 2 }),
+    template('t-pair', { dragons: 2, minPower: 2 }),
+  ]) {
+    ORDERS[t.id] = t
+  }
+})
+
+function setup(seed: number, templateId: string, askerId: string | null = null): GameState {
+  const s = baseState(seed)
+  s.turn = 5
+  officer(s, 'edmund').rank = 'captain'
+  s.dragons.push({
+    id: 'd1',
+    name: 'Argent',
+    breed: 'winchester',
+    captainId: 'edmund',
+    temper: 'proud',
+    awayUntil: null,
+    mendingUntil: null,
+  })
+  s.current = { kind: 'order', templateId, askerId }
+  return s
+}
+
+function flyAndReturn(s: GameState, riderId: string | null = null): void {
+  acceptOrder(s, ['d1'], riderId)
+  s.turn = s.active[0].returnsOn
+  resolveReturns(s)
+}
+
+function firstSeed(
+  templateId: string,
+  test: (s: GameState) => boolean,
+  prepare: (s: GameState) => void = () => {},
+  riderId: string | null = null,
+): GameState {
+  for (let seed = 1; seed < 2000; seed++) {
+    const s = setup(seed, templateId)
+    prepare(s)
+    flyAndReturn(s, riderId)
+    if (test(s)) return s
+  }
+  throw new Error('no seed found')
+}
+
+describe('orderOdds', () => {
+  it('follows the balance formula for a Winchester on difficulty 1', () => {
+    const s = setup(1, 't-easy')
+    officer(s, 'edmund').skill = 4
+    const odds = orderOdds(s, 't-easy', ['d1'], null)
+    expect(odds.success).toBeCloseTo(BASE_SUCCESS[0] + SKILL_STEP)
+    expect(odds.word).toBe('slight')
+    expect(odds.atStake).toBe('wounds and time')
+  })
+
+  it('is lower on difficulty 3 and rises with power over the minimum', () => {
+    const s = setup(1, 't-easy')
+    const easy = orderOdds(s, 't-easy', ['d1'], null).success
+    const hard = orderOdds(s, 't-hard', ['d1'], null).success
+    expect(hard).toBeLessThan(easy)
+    expect(hard).toBeCloseTo(BASE_SUCCESS[2])
+    dragon(s, 'd1').breed = 'greyCopper'
+    expect(orderOdds(s, 't-hard', ['d1'], null).success).toBeCloseTo(BASE_SUCCESS[2] + POWER_STEP)
+  })
+
+  it('names what is at stake', () => {
+    const s = setup(1, 't-risky')
+    expect(orderOdds(s, 't-risky', ['d1'], null).atStake).toBe('an officer’s life')
+  })
+
+  it('matches the rate at which orders actually succeed', () => {
+    const p = orderOdds(setup(1, 't-hard'), 't-hard', ['d1'], null).success
+    let wins = 0
+    for (let seed = 1; seed <= 2000; seed++) {
+      const s = setup(seed, 't-hard')
+      flyAndReturn(s)
+      if (s.renown > 0) wins++
+    }
+    expect(Math.abs(wins / 2000 - p)).toBeLessThan(0.03)
+  })
+})
+
+describe('acceptOrder', () => {
+  it('sends the dragon away until turn + awayTurns', () => {
+    const s = setup(1, 't-easy')
+    acceptOrder(s, ['d1'], null)
+    expect(dragon(s, 'd1').awayUntil).toBe(5 + ORDERS['t-easy'].awayTurns)
+    expect(freeDragons(s)).toEqual([])
+    expect(s.active).toHaveLength(1)
+    expect(s.phase).toBe('result')
+    expect(s.result?.title).toBe('Test t-easy')
+    expect(s.current).toBeNull()
+  })
+
+  it('throws when no dragon is free, and the view says so', () => {
+    const s = setup(1, 't-easy')
+    dragon(s, 'd1').mendingUntil = 9
+    expect(orderView(s)?.freeDragons).toEqual([])
+    expect(() => acceptOrder(s, ['d1'], null)).toThrow()
+  })
+
+  it('throws on the wrong number of dragons or an ineligible rider', () => {
+    const s = setup(1, 't-pair')
+    expect(() => acceptOrder(s, ['d1'], null)).toThrow()
+    const t = setup(1, 't-easy')
+    expect(() => acceptOrder(t, ['d1'], 'pell')).toThrow()
+  })
+})
+
+describe('resolveReturns', () => {
+  it('a success adds renown, coin and record and reports it', () => {
+    const s = firstSeed('t-easy', (x) => x.renown > 0)
+    expect(s.renown).toBe(ORDER_RENOWN[0])
+    expect(s.coin).toBe(ORDER_COIN[0])
+    expect(officer(s, 'edmund').record).toBe(RECORD_CAPTAIN)
+    expect(s.reports).toHaveLength(1)
+    expect(s.reports[0]).toMatchObject({ title: 'Test t-easy', text: 'It went well.' })
+    expect(s.active).toEqual([])
+    expect(freeDragons(s)).toHaveLength(1)
+  })
+
+  it('a notable success gives the rider record and a deed', () => {
+    const s = firstSeed('t-risky', (x) => x.renown > 0, () => {}, 'pell')
+    expect(officer(s, 'pell').record).toBe(RECORD_RIDER)
+    expect(officer(s, 'pell').deeds).toHaveLength(1)
+  })
+
+  it('a patron who asked rises on success and falls on failure', () => {
+    const win = firstSeed('t-patron', (x) => x.renown > 0, (x) => {
+      x.current = { kind: 'order', templateId: 't-patron', askerId: 'harcourt' }
+    })
+    expect(figure(win, 'harcourt').tier).toBe(1)
+    const loss = firstSeed('t-patron', (x) => x.renown === 0, (x) => {
+      x.current = { kind: 'order', templateId: 't-patron', askerId: 'harcourt' }
+    })
+    expect(figure(loss, 'harcourt').tier).toBe(-1)
+    expect(dragon(loss, 'd1').mendingUntil).toBeGreaterThan(loss.turn)
+  })
+
+  it('a failure with officer stakes can kill the rider', () => {
+    const s = firstSeed('t-risky', (x) => officer(x, 'pell').status === 'dead', () => {}, 'pell')
+    expect(s.dragons).toHaveLength(1)
+    expect(s.reports[0].changes.some((c) => c.label === 'Jem Pell' && c.tone === 'bad')).toBe(true)
+  })
+
+  it('a dead captain loses the dragon', () => {
+    const s = firstSeed('t-risky', (x) => officer(x, 'edmund').status === 'dead')
+    expect(s.dragons).toEqual([])
+  })
+
+  it('a dead captain’s dragon passes to the officer held for it', () => {
+    const s = firstSeed(
+      't-risky',
+      (x) => officer(x, 'edmund').status === 'dead',
+      (x) => {
+        officer(x, 'marsh').heldForDragonId = 'd1'
+      },
+    )
+    expect(dragon(s, 'd1').captainId).toBe('marsh')
+    expect(officer(s, 'marsh')).toMatchObject({ rank: 'captain', heldForDragonId: null })
+  })
+})
+
+describe('declineOrder', () => {
+  it('declining the Admiralty costs renown', () => {
+    const s = setup(1, 't-hard')
+    s.renown = 10
+    expect(orderView(s)?.declineCost).toEqual([
+      { label: 'Renown', detail: `-${DECLINE_RENOWN[2]}`, tone: 'bad' },
+    ])
+    declineOrder(s)
+    expect(s.renown).toBe(10 - DECLINE_RENOWN[2])
+    expect(s.phase).toBe('result')
+    expect(s.result?.changes).toHaveLength(1)
+  })
+
+  it('declining a patron costs one tier', () => {
+    const s = setup(1, 't-patron', PATRON_A_ID)
+    declineOrder(s)
+    expect(figure(s, PATRON_A_ID).tier).toBe(0)
+    expect(s.renown).toBe(0)
+  })
+})
+
+describe('orderView', () => {
+  it('offers riders only on notable orders', () => {
+    const s = setup(1, 't-easy')
+    expect(orderView(s)?.riders).toEqual([])
+    s.current = { kind: 'order', templateId: 't-risky', askerId: null }
+    officer(s, 'marsh').heldForDragonId = 'd1'
+    const riders = orderView(s)?.riders.map((o) => o.id)
+    expect(riders).toContain('pell')
+    expect(riders).not.toContain('marsh')
+    expect(riders).not.toContain('edmund')
+  })
+
+  it('fills the asker into the body', () => {
+    const s = setup(1, 't-patron', PATRON_A_ID)
+    const v = orderView(s)
+    expect(v?.body).toBe('Fly somewhere for Lord Barham.')
+    expect(v?.asker?.id).toBe(PATRON_A_ID)
+  })
+})
+
+describe('offerOrder', () => {
+  it('only lets a patron between -1 and +2 ask', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const s = setup(seed, 't-easy')
+      expect(offerOrder(s)).toBe(true)
+      const c = s.current
+      if (c?.kind !== 'order') throw new Error('expected an order')
+      if (ORDERS[c.templateId].asker === 'patron') {
+        const f = figure(s, c.askerId!)
+        expect(f.role).toBe('patron')
+        expect(f.tier).toBeGreaterThanOrEqual(-1)
+        expect(f.tier).toBeLessThanOrEqual(2)
+      } else {
+        expect(c.askerId).toBeNull()
+      }
+    }
+  })
+
+  it('draws an Admiralty order when no patron qualifies', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const s = setup(seed, 't-easy')
+      for (const f of s.figures) if (f.role === 'patron') f.tier = 3
+      offerOrder(s)
+      const c = s.current
+      if (c?.kind !== 'order') throw new Error('expected an order')
+      expect(ORDERS[c.templateId].asker).toBe('admiralty')
+    }
+  })
+})
